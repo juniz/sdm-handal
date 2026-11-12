@@ -68,6 +68,9 @@ export async function fetchMyGajiValidasiList({
         jenis
         nominal
         gapok
+        gajiOriginal
+        bpjsKesehatan
+        bpjsKetenagakerjaan
         jasaDasar
         isValidated
         validasiId

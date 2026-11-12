@@ -147,6 +147,10 @@ export default function TandaTanganModal({
 	const jenisGaji = gajiData?.jenis || "Gaji";
 	const nominalValue = gajiData?.nominal ?? gajiData?.gaji ?? 0;
 	const baseNominal = gajiData?.baseNominal;
+	const gajiOriginal = gajiData?.gajiOriginal;
+	const bpjsKesehatan = Number(gajiData?.bpjsKesehatan || 0);
+	const bpjsKetenagakerjaan = Number(gajiData?.bpjsKetenagakerjaan || 0);
+	const hasBPJS = bpjsKesehatan > 0 || bpjsKetenagakerjaan > 0;
 
 	const bulanName = MONTH_NAMES[Number(periodeBulan)] || periodeBulan || "-";
 	const periodeLabel = `${bulanName} ${periodeTahun || ""}`.trim();
@@ -216,7 +220,7 @@ export default function TandaTanganModal({
 							<div className="flex items-center justify-between gap-2">
 								<div>
 									<span className="text-[10px] sm:text-[11px] font-medium text-slate-500 block">
-										Nominal Disetujui
+										{hasBPJS ? "Nominal Diterima (Bersih)" : "Nominal Disetujui"}
 									</span>
 									<span className="text-base sm:text-lg font-bold text-slate-900 tracking-tight font-figtree tabular-nums">
 										{formatRupiah(nominalValue)}
@@ -228,7 +232,34 @@ export default function TandaTanganModal({
 								</div>
 							</div>
 
-							{hasComparison && (
+							{hasBPJS && (
+								<div className="pt-2 border-t border-slate-200/70 space-y-1.5 text-xs">
+									<div className="flex items-center justify-between text-slate-600">
+										<span className="text-slate-500">Gaji Pokok (Kotor)</span>
+										<span className="font-semibold text-slate-700 font-figtree tabular-nums">
+											{formatRupiah(gajiOriginal || baseNominal)}
+										</span>
+									</div>
+									{bpjsKesehatan > 0 && (
+										<div className="flex items-center justify-between text-rose-600">
+											<span>Potongan BPJS Kesehatan</span>
+											<span className="font-semibold font-figtree tabular-nums">
+												- {formatRupiah(bpjsKesehatan)}
+											</span>
+										</div>
+									)}
+									{bpjsKetenagakerjaan > 0 && (
+										<div className="flex items-center justify-between text-rose-600">
+											<span>Potongan BPJS Ketenagakerjaan</span>
+											<span className="font-semibold font-figtree tabular-nums">
+												- {formatRupiah(bpjsKetenagakerjaan)}
+											</span>
+										</div>
+									)}
+								</div>
+							)}
+
+							{hasComparison && !hasBPJS && (
 								<div className="pt-2 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-2 text-xs">
 									<div className="text-slate-600">
 										<span className="text-slate-500">Tarif Dasar: </span>

@@ -447,6 +447,9 @@ export default function TandaTanganGajiPage() {
               activeTab === "gaji"
                 ? selectedItemForSign.gapok
                 : selectedItemForSign.jasaDasar,
+            gajiOriginal: selectedItemForSign.gajiOriginal,
+            bpjsKesehatan: selectedItemForSign.bpjsKesehatan,
+            bpjsKetenagakerjaan: selectedItemForSign.bpjsKetenagakerjaan,
             isValidated: selectedItemForSign.isValidated,
           }}
           onSubmit={handleSubmitSignature}
@@ -516,6 +519,10 @@ function GajiSectionContent({
         const baseReference =
           type === "Gaji Pokok" ? item.gapok : item.jasaDasar;
         const nominalValue = item.nominal ?? baseReference;
+        const bpjsKesehatan = Number(item.bpjsKesehatan || 0);
+        const bpjsKetenagakerjaan = Number(item.bpjsKetenagakerjaan || 0);
+        const hasBPJS =
+          type === "Gaji Pokok" && (bpjsKesehatan > 0 || bpjsKetenagakerjaan > 0);
         const hasComparison =
           baseReference != null &&
           nominalValue != null &&
@@ -591,7 +598,7 @@ function GajiSectionContent({
                     </div>
                     <div>
                       <div className="text-[11px] text-slate-500 font-medium">
-                        Nominal {type}
+                        {hasBPJS ? "Nominal Diterima (Bersih)" : `Nominal ${type}`}
                       </div>
                       <div className="text-lg sm:text-xl font-bold font-figtree text-slate-900 tracking-tight tabular-nums">
                         {formatRupiah(nominalValue)}
@@ -600,7 +607,34 @@ function GajiSectionContent({
                   </div>
                 </div>
 
-                {hasComparison && (
+                {hasBPJS && (
+                  <div className="pt-2 border-t border-slate-200/70 space-y-1.5 text-xs">
+                    <div className="flex items-center justify-between text-slate-600">
+                      <span className="text-slate-500">Gaji Pokok (Kotor)</span>
+                      <span className="font-semibold text-slate-700 font-figtree tabular-nums">
+                        {formatRupiah(item.gajiOriginal || baseReference)}
+                      </span>
+                    </div>
+                    {bpjsKesehatan > 0 && (
+                      <div className="flex items-center justify-between text-rose-600">
+                        <span>Potongan BPJS Kesehatan</span>
+                        <span className="font-semibold font-figtree tabular-nums">
+                          - {formatRupiah(bpjsKesehatan)}
+                        </span>
+                      </div>
+                    )}
+                    {bpjsKetenagakerjaan > 0 && (
+                      <div className="flex items-center justify-between text-rose-600">
+                        <span>Potongan BPJS Ketenagakerjaan</span>
+                        <span className="font-semibold font-figtree tabular-nums">
+                          - {formatRupiah(bpjsKetenagakerjaan)}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {hasComparison && !hasBPJS && (
                   <div className="pt-2 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div className="text-slate-600">
                       <span className="text-slate-500">Tarif Dasar: </span>
