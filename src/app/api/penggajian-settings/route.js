@@ -46,9 +46,7 @@ export async function POST(request) {
             karumkit_nip,
             bendahara_nama,
             bendahara_pangkat,
-            bendahara_nip,
-            bpjs_kesehatan_nominal,
-            bpjs_ketenagakerjaan_nominal
+            bendahara_nip
         } = body;
 
         // Validasi sederhana
@@ -78,28 +76,24 @@ export async function POST(request) {
                     bendahara_nama = ?, 
                     bendahara_pangkat = ?, 
                     bendahara_nip = ?, 
-                    bpjs_kesehatan_nominal = ?, 
-                    bpjs_ketenagakerjaan_nominal = ?,
                     updated_at = CURRENT_TIMESTAMP
                 WHERE id = ?
             `;
             values = [
                 karumkit_nama, karumkit_pangkat, karumkit_nip,
                 bendahara_nama, bendahara_pangkat, bendahara_nip,
-                bpjs_kesehatan_nominal, bpjs_ketenagakerjaan_nominal,
                 id
             ];
         } else {
             // Insert initial row
             query = `
                 INSERT INTO penggajian_settings 
-                (karumkit_nama, karumkit_pangkat, karumkit_nip, bendahara_nama, bendahara_pangkat, bendahara_nip, bpjs_kesehatan_nominal, bpjs_ketenagakerjaan_nominal)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                (karumkit_nama, karumkit_pangkat, karumkit_nip, bendahara_nama, bendahara_pangkat, bendahara_nip)
+                VALUES (?, ?, ?, ?, ?, ?)
             `;
             values = [
                 karumkit_nama, karumkit_pangkat, karumkit_nip,
-                bendahara_nama, bendahara_pangkat, bendahara_nip,
-                bpjs_kesehatan_nominal, bpjs_ketenagakerjaan_nominal
+                bendahara_nama, bendahara_pangkat, bendahara_nip
             ];
         }
 

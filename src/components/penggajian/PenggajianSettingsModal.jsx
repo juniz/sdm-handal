@@ -23,8 +23,6 @@ export default function PenggajianSettingsModal({ isOpen, onClose }) {
         bendahara_nama: "",
         bendahara_pangkat: "",
         bendahara_nip: "",
-        bpjs_kesehatan_nominal: 0,
-        bpjs_ketenagakerjaan_nominal: 0,
     });
 
     useEffect(() => {
@@ -46,8 +44,6 @@ export default function PenggajianSettingsModal({ isOpen, onClose }) {
                     bendahara_nama: result.data.bendahara_nama || "",
                     bendahara_pangkat: result.data.bendahara_pangkat || "",
                     bendahara_nip: result.data.bendahara_nip || "",
-                    bpjs_kesehatan_nominal: result.data.bpjs_kesehatan_nominal || 0,
-                    bpjs_ketenagakerjaan_nominal: result.data.bpjs_ketenagakerjaan_nominal || 0,
                 });
             }
         } catch (error) {
@@ -62,7 +58,7 @@ export default function PenggajianSettingsModal({ isOpen, onClose }) {
         const { name, value } = e.target;
         setFormData(prev => ({
             ...prev,
-            [name]: name.includes("nominal") ? parseFloat(value) || 0 : value
+            [name]: value
         }));
     };
 
@@ -173,41 +169,6 @@ export default function PenggajianSettingsModal({ isOpen, onClose }) {
                                         onChange={handleChange}
                                         placeholder="e.g. 197801202014122001"
                                     />
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* BPJS Section */}
-                        <div className="space-y-4 bg-gray-50 p-4 rounded-lg">
-                            <h3 className="font-semibold text-sm text-gray-700">Potongan BPJS (Nominal Tetap)</h3>
-                            <div className="grid grid-cols-2 gap-4">
-                                <div className="space-y-2">
-                                    <Label htmlFor="bpjs_kesehatan_nominal">BPJS Kesehatan</Label>
-                                    <div className="relative">
-                                        <span className="absolute left-3 top-2 text-gray-500 text-sm">Rp</span>
-                                        <Input
-                                            id="bpjs_kesehatan_nominal"
-                                            name="bpjs_kesehatan_nominal"
-                                            type="number"
-                                            className="pl-9"
-                                            value={formData.bpjs_kesehatan_nominal}
-                                            onChange={handleChange}
-                                        />
-                                    </div>
-                                </div>
-                                <div className="space-y-2">
-                                    <Label htmlFor="bpjs_ketenagakerjaan_nominal">BPJS Ketenagakerjaan</Label>
-                                    <div className="relative">
-                                        <span className="absolute left-3 top-2 text-gray-500 text-sm">Rp</span>
-                                        <Input
-                                            id="bpjs_ketenagakerjaan_nominal"
-                                            name="bpjs_ketenagakerjaan_nominal"
-                                            type="number"
-                                            className="pl-9"
-                                            value={formData.bpjs_ketenagakerjaan_nominal}
-                                            onChange={handleChange}
-                                        />
-                                    </div>
                                 </div>
                             </div>
                         </div>
