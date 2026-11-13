@@ -241,48 +241,55 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
         const totalColIdx = groupByContract ? 7 : 6;
         const normalHeaderColCount = groupByContract ? 8 : 7;
 
-        // Determine groups by contract year (< 2018 and >= 2018, with >= 2018 split by category)
+        // Determine groups by contract year (< 2018 and >= 2018, both split by category)
         let groupsToRender = [];
         if (groupByContract) {
-            const below2018Group = { key: "BELOW_2018", label: "DI BAWAH TAHUN 2018", items: [] };
             const noContractGroup = { key: "NO_CONTRACT", label: "BELUM ADA TMT KONTRAK", items: [] };
+            const below2018CategoriesMap = {}; // key -> { key, label, urutan, items }
             const above2018CategoriesMap = {}; // key -> { key, label, urutan, items }
 
             result.data.forEach(item => {
                 const groupInfo = classifyContractGroup(item.mulai_kontrak);
-                if (groupInfo.key === "BELOW_2018") {
-                    below2018Group.items.push(item);
-                } else if (groupInfo.key === "NO_CONTRACT") {
+                if (groupInfo.key === "NO_CONTRACT") {
                     noContractGroup.items.push(item);
                 } else {
-                    // 2018_AND_ABOVE: Pecah berdasarkan kategori jenis
+                    const isBelow2018 = groupInfo.key === "BELOW_2018";
+                    const targetMap = isBelow2018 ? below2018CategoriesMap : above2018CategoriesMap;
+                    const prefixKey = isBelow2018 ? "BELOW_2018" : "2018";
+                    const prefixLabel = isBelow2018 ? "DI BAWAH TAHUN 2018" : "TAHUN 2018 KE ATAS";
+
                     const katNama = item.kategori_jenis ? item.kategori_jenis.toString().trim() : null;
                     const katId = item.kategori_id || "UNMAPPED";
                     const katUrutan = item.kategori_urutan ?? 9999;
-                    const catKey = `2018_${katId}`;
+                    const catKey = `${prefixKey}_${katId}`;
 
-                    if (!above2018CategoriesMap[catKey]) {
-                        above2018CategoriesMap[catKey] = {
+                    if (!targetMap[catKey]) {
+                        targetMap[catKey] = {
                             key: catKey,
                             label: katNama
-                                ? `TAHUN 2018 KE ATAS - ${katNama.toUpperCase()}`
-                                : "TAHUN 2018 KE ATAS (BELUM DIMAPPING)",
+                                ? `${prefixLabel} - ${katNama.toUpperCase()}`
+                                : `${prefixLabel} (BELUM DIMAPPING)`,
                             urutan: katNama ? katUrutan : 999999,
                             items: []
                         };
                     }
-                    above2018CategoriesMap[catKey].items.push(item);
+                    targetMap[catKey].items.push(item);
                 }
             });
 
-            // Urutkan grup kategori 2018 ke atas berdasarkan urutan kategori
-            const sortedAbove2018Groups = Object.values(above2018CategoriesMap).sort((a, b) => {
-                if (a.urutan !== b.urutan) return a.urutan - b.urutan;
-                return a.label.localeCompare(b.label);
-            });
+            // Urutkan grup kategori berdasarkan urutan kategori, lalu label
+            const sortCategoryGroups = (map) => {
+                return Object.values(map).sort((a, b) => {
+                    if (a.urutan !== b.urutan) return a.urutan - b.urutan;
+                    return a.label.localeCompare(b.label);
+                });
+            };
+
+            const sortedBelow2018Groups = sortCategoryGroups(below2018CategoriesMap);
+            const sortedAbove2018Groups = sortCategoryGroups(above2018CategoriesMap);
 
             groupsToRender = [
-                below2018Group,
+                ...sortedBelow2018Groups,
                 ...sortedAbove2018Groups,
                 noContractGroup
             ].filter(g => g.items.length > 0);
