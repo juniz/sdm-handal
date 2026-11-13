@@ -158,8 +158,6 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
             { header: "NO.", dataKey: "no" },
             { header: "NAMA", dataKey: "nama" },
             { header: "TGL\nKONTRAK", dataKey: "tgl_kontrak" },
-            { header: "PANGKAT", dataKey: "pangkat" },
-            { header: "NIP", dataKey: "nip" },
             { header: "JABATAN", dataKey: "jabatan" },
             { header: "JUMLAH", dataKey: "jumlah" },
             { header: "BPJS\nKESEHATAN", dataKey: "bpjs_kes" },
@@ -170,8 +168,6 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
         ] : [
             { header: "NO.", dataKey: "no" },
             { header: "NAMA", dataKey: "nama" },
-            { header: "PANGKAT", dataKey: "pangkat" },
-            { header: "NIP", dataKey: "nip" },
             { header: "JABATAN", dataKey: "jabatan" },
             { header: "JUMLAH", dataKey: "jumlah" },
             { header: "BPJS\nKESEHATAN", dataKey: "bpjs_kes" },
@@ -186,8 +182,6 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
                 { content: "NO.", rowSpan: 2 },
                 { content: "NAMA", rowSpan: 2 },
                 { content: "TGL\nKONTRAK", rowSpan: 2 },
-                { content: "PANGKAT", rowSpan: 2 },
-                { content: "NIP", rowSpan: 2 },
                 { content: "JABATAN", rowSpan: 2 },
                 { content: "JUMLAH", rowSpan: 2 },
                 { content: "BPJS\nKESEHATAN", rowSpan: 2 },
@@ -203,8 +197,6 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
             [
                 { content: "NO.", rowSpan: 2 },
                 { content: "NAMA", rowSpan: 2 },
-                { content: "PANGKAT", rowSpan: 2 },
-                { content: "NIP", rowSpan: 2 },
                 { content: "JABATAN", rowSpan: 2 },
                 { content: "JUMLAH", rowSpan: 2 },
                 { content: "BPJS\nKESEHATAN", rowSpan: 2 },
@@ -221,11 +213,9 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
         // Column styles (A4 Landscape = 277mm)
         const columnStyles = groupByContract ? {
             no: { halign: "center", cellWidth: 10 },
-            nama: { cellWidth: 37 },
+            nama: { cellWidth: 54 },
             tgl_kontrak: { halign: "center", cellWidth: 22 },
-            pangkat: { halign: "center", cellWidth: 16 },
-            nip: { halign: "center", cellWidth: 11 },
-            jabatan: { cellWidth: 26 },
+            jabatan: { cellWidth: 36 },
             jumlah: { halign: "right", cellWidth: 26 },
             bpjs_kes: { halign: "right", cellWidth: 24 },
             bpjs_tk: { halign: "right", cellWidth: 24 },
@@ -234,10 +224,8 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
             ttd2: { halign: "left", cellWidth: 27.5 }
         } : {
             no: { halign: "center", cellWidth: 12 },
-            nama: { cellWidth: 43 },
-            pangkat: { halign: "center", cellWidth: 14 },
-            nip: { halign: "center", cellWidth: 14 },
-            jabatan: { cellWidth: 28 },
+            nama: { cellWidth: 61 },
+            jabatan: { cellWidth: 38 },
             jumlah: { halign: "right", cellWidth: 28 },
             bpjs_kes: { halign: "right", cellWidth: 26 },
             bpjs_tk: { halign: "right", cellWidth: 26 },
