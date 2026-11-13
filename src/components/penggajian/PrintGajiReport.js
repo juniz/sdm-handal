@@ -210,26 +210,26 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
             ]
         ];
 
-        // Column styles (A4 Landscape = 277mm)
+        // Column styles (A4 Landscape = 277mm printable width)
         const columnStyles = groupByContract ? {
-            no: { halign: "center", cellWidth: 10 },
-            nama: { cellWidth: 54 },
+            no: { halign: "center", cellWidth: 8 },
+            nama: { cellWidth: 50 },
             tgl_kontrak: { halign: "center", cellWidth: 22 },
-            jabatan: { cellWidth: 36 },
-            jumlah: { halign: "right", cellWidth: 26 },
-            bpjs_kes: { halign: "right", cellWidth: 24 },
-            bpjs_tk: { halign: "right", cellWidth: 24 },
-            total: { halign: "right", cellWidth: 26 },
-            ttd1: { halign: "left", cellWidth: 27.5 },
-            ttd2: { halign: "left", cellWidth: 27.5 }
-        } : {
-            no: { halign: "center", cellWidth: 12 },
-            nama: { cellWidth: 61 },
-            jabatan: { cellWidth: 38 },
-            jumlah: { halign: "right", cellWidth: 28 },
+            jabatan: { cellWidth: 32 },
+            jumlah: { halign: "right", cellWidth: 30 },
             bpjs_kes: { halign: "right", cellWidth: 26 },
             bpjs_tk: { halign: "right", cellWidth: 26 },
-            total: { halign: "right", cellWidth: 28 },
+            total: { halign: "right", cellWidth: 31 },
+            ttd1: { halign: "left", cellWidth: 26 },
+            ttd2: { halign: "left", cellWidth: 26 }
+        } : {
+            no: { halign: "center", cellWidth: 10 },
+            nama: { cellWidth: 58 },
+            jabatan: { cellWidth: 36 },
+            jumlah: { halign: "right", cellWidth: 30 },
+            bpjs_kes: { halign: "right", cellWidth: 27 },
+            bpjs_tk: { halign: "right", cellWidth: 27 },
+            total: { halign: "right", cellWidth: 31 },
             ttd1: { halign: "left", cellWidth: 29 },
             ttd2: { halign: "left", cellWidth: 29 }
         };
@@ -360,17 +360,17 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
                     valign: "middle",
                     lineWidth: 0.1,
                     lineColor: [0, 0, 0],
-                    fontSize: 7.5,
+                    fontSize: 12,
                     cellPadding: { top: 2, bottom: 2, left: 1, right: 1 }
                 },
                 bodyStyles: {
                     textColor: [0, 0, 0],
                     lineWidth: 0.1,
                     lineColor: [0, 0, 0],
-                    fontSize: 8,
+                    fontSize: 12,
                     valign: "middle",
-                    cellPadding: 2,
-                    minCellHeight: 10
+                    cellPadding: 1.5,
+                    minCellHeight: 9
                 },
                 columnStyles: columnStyles,
                 willDrawCell: (data) => {
