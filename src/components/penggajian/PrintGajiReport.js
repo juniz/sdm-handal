@@ -96,8 +96,8 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
 
         // Helper for text alignment and styling
         const addPageHeader = (pdf, contractSubLabel = null) => {
-            pdf.setFontSize(11);
-            pdf.setFont("arial", "bold");
+            pdf.setFontSize(12);
+            pdf.setFont("helvetica", "bold");
             pdf.text("POLRI DAERAH JAWA TIMUR", pdf.internal.pageSize.width / 4, 15, { align: "center" });
             pdf.text("BIDANG KEDOKTERAN DAN KESEHATAN", pdf.internal.pageSize.width / 4, 20, { align: "center" });
             pdf.text("RUMAH SAKIT BHAYANGKARA TK. III NGANJUK", pdf.internal.pageSize.width / 4, 25, { align: "center" });
@@ -111,9 +111,9 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
             pdf.text("RUMAH SAKIT BHAYANGKARA TK. III NGANJUK", pdf.internal.pageSize.width / 2, 50, { align: "center" });
 
             if (contractSubLabel) {
-                pdf.setFontSize(10);
+                pdf.setFontSize(12);
                 pdf.setFont("helvetica", "bold");
-                pdf.text(`TMT KONTRAK: ${contractSubLabel}`, pdf.internal.pageSize.width / 2, 55, { align: "center" });
+                pdf.text(`TMT KONTRAK: ${contractSubLabel}`, pdf.internal.pageSize.width / 2, 56, { align: "center" });
             }
         };
 
