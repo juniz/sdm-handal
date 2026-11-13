@@ -51,7 +51,9 @@ export async function GET(request) {
                 gv.signed_at,
                 gpm.kategori_id,
                 gkj.nama as kategori_jenis,
-                COALESCE(gkj.urutan, 9999) as kategori_urutan
+                COALESCE(gkj.urutan, 9999) as kategori_urutan,
+                COALESCE(gpm.bpjs_kesehatan, 0) as bpjs_kesehatan,
+                COALESCE(gpm.bpjs_ketenagakerjaan, 0) as bpjs_ketenagakerjaan
             FROM gaji_pegawai gp
             JOIN pegawai p ON gp.nik = p.nik
             LEFT JOIN gaji_pegawai_mapping gpm ON gp.nik = gpm.nik

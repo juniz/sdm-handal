@@ -74,9 +74,7 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
             karumkit_nip: "NRP 76030927",
             bendahara_nama: "SUNARTI, S. Kep., Ns",
             bendahara_pangkat: "PENDA",
-            bendahara_nip: "NIP 197801202014122001",
-            bpjs_kesehatan_nominal: 10000, 
-            bpjs_ketenagakerjaan_nominal: 20000 
+            bendahara_nip: "NIP 197801202014122001"
         };
 
         const periodeBulan = formatBulanIndo(result.summary.periode.bulan);
@@ -308,8 +306,8 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
 
             const rows = group.items.map((item, index) => {
                 const isGaji = item.jenis && item.jenis.toString().trim().toUpperCase() === "GAJI";
-                const bpjsKesehatan = isGaji ? parseFloat(settings.bpjs_kesehatan_nominal || 0) : 0;
-                const bpjsTK = isGaji ? parseFloat(settings.bpjs_ketenagakerjaan_nominal || 0) : 0;
+                const bpjsKesehatan = isGaji ? parseFloat(item.bpjs_kesehatan || 0) : 0;
+                const bpjsTK = isGaji ? parseFloat(item.bpjs_ketenagakerjaan || 0) : 0;
                 const jumlahDiterima = parseFloat(item.gaji) - bpjsKesehatan - bpjsTK;
                 
                 const isOdd = (index + 1) % 2 !== 0;
@@ -415,9 +413,10 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
                         
                         const rowData = data.row.raw;
                         const item = rowData.itemRef;
+                        const isGaji = item.jenis && item.jenis.toString().trim().toUpperCase() === "GAJI";
                         const gaji = parseFloat(item.gaji || 0);
-                        const bpjsKes = Math.round(gaji * 0.01);
-                        const bpjsTK = Math.round(gaji * 0.02);
+                        const bpjsKes = isGaji ? parseFloat(item.bpjs_kesehatan || 0) : 0;
+                        const bpjsTK = isGaji ? parseFloat(item.bpjs_ketenagakerjaan || 0) : 0;
                         const diterima = gaji - bpjsKes - bpjsTK;
 
                         pageTotals[p].gaji += gaji;
