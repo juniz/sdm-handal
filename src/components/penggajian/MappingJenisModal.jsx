@@ -35,7 +35,6 @@ import {
 	Check,
 	Users,
 	Tag,
-	Sparkles,
 	Filter,
 	X,
 } from "lucide-react";
@@ -55,7 +54,7 @@ export default function MappingJenisModal({ isOpen, onClose }) {
 	const [search, setSearch] = useState("");
 	const [filterDept, setFilterDept] = useState("all");
 	const [filterKategori, setFilterKategori] = useState("all");
-	const [hanya2018, setHanya2018] = useState(true);
+	const [filterKontrak, setFilterKontrak] = useState("gte_2018"); // 'all' | 'gte_2018' | 'lt_2018'
 
 	// Selection for bulk action
 	const [selectedNiks, setSelectedNiks] = useState([]);
@@ -73,7 +72,7 @@ export default function MappingJenisModal({ isOpen, onClose }) {
 			if (search) params.set("search", search);
 			if (filterDept && filterDept !== "all") params.set("departemen", filterDept);
 			if (filterKategori && filterKategori !== "all") params.set("kategori_id", filterKategori);
-			params.set("hanya_2018", hanya2018 ? "true" : "false");
+			params.set("filter_kontrak", filterKontrak);
 
 			const res = await fetch(`/api/gaji-pegawai/mapping?${params.toString()}`);
 			const json = await res.json();
@@ -89,7 +88,7 @@ export default function MappingJenisModal({ isOpen, onClose }) {
 		} finally {
 			setLoading(false);
 		}
-	}, [search, filterDept, filterKategori, hanya2018]);
+	}, [search, filterDept, filterKategori, filterKontrak]);
 
 	const fetchDepartments = useCallback(async () => {
 		try {
@@ -309,7 +308,7 @@ export default function MappingJenisModal({ isOpen, onClose }) {
 						</DialogTitle>
 					</div>
 					<DialogDescription className="text-xs text-slate-500">
-						Kelompokkan pegawai kontrak ke dalam kategori (Nakes, Apoteker, Administrasi, dll.) untuk pemisahan halaman print out gaji kontrak tahun 2018 ke atas.
+						Kelompokkan pegawai kontrak ke dalam kategori (Nakes, Apoteker, Administrasi, dll.) untuk pemisahan halaman print out rekapitulasi gaji kontrak.
 					</DialogDescription>
 				</DialogHeader>
 
@@ -370,18 +369,35 @@ export default function MappingJenisModal({ isOpen, onClose }) {
 								</SelectContent>
 							</Select>
 
-							<Button
-								type="button"
-								variant={hanya2018 ? "default" : "outline"}
-								size="sm"
-								onClick={() => setHanya2018(!hanya2018)}
-								className={`h-9 text-xs gap-1.5 ${
-									hanya2018 ? "bg-blue-600 hover:bg-blue-700 text-white" : "text-slate-600"
-								}`}
-							>
-								<Sparkles className="w-3.5 h-3.5" />
-								{hanya2018 ? "Kontrak ≥ 2018" : "Semua Kontrak"}
-							</Button>
+							<div className="flex items-center rounded-lg border border-slate-200 p-0.5 bg-slate-50 text-xs">
+								<button
+									type="button"
+									onClick={() => setFilterKontrak("all")}
+									className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+										filterKontrak === "all" ? "bg-white text-blue-600 shadow-sm" : "text-slate-600 hover:text-slate-900"
+									}`}
+								>
+									Semua Kontrak
+								</button>
+								<button
+									type="button"
+									onClick={() => setFilterKontrak("gte_2018")}
+									className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+										filterKontrak === "gte_2018" ? "bg-white text-blue-600 shadow-sm" : "text-slate-600 hover:text-slate-900"
+									}`}
+								>
+									Kontrak ≥ 2018
+								</button>
+								<button
+									type="button"
+									onClick={() => setFilterKontrak("lt_2018")}
+									className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+										filterKontrak === "lt_2018" ? "bg-white text-blue-600 shadow-sm" : "text-slate-600 hover:text-slate-900"
+									}`}
+								>
+									Kontrak &lt; 2018
+								</button>
+							</div>
 						</div>
 
 						{/* Bulk Action Toolbar */}
