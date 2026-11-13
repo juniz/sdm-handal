@@ -40,6 +40,68 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+function BpjsRowCells({ p, onSave, disabled }) {
+	const initKes = parseFloat(p.bpjs_kesehatan) || 0;
+	const initTk = parseFloat(p.bpjs_ketenagakerjaan) || 0;
+
+	const [kes, setKes] = useState(initKes || "");
+	const [tk, setTk] = useState(initTk || "");
+
+	useEffect(() => {
+		const k = parseFloat(p.bpjs_kesehatan) || 0;
+		const t = parseFloat(p.bpjs_ketenagakerjaan) || 0;
+		setKes(k || "");
+		setTk(t || "");
+	}, [p.bpjs_kesehatan, p.bpjs_ketenagakerjaan]);
+
+	const saveChanges = (newKes, newTk) => {
+		const parsedKes = parseFloat(newKes) || 0;
+		const parsedTk = parseFloat(newTk) || 0;
+		const currKes = parseFloat(p.bpjs_kesehatan) || 0;
+		const currTk = parseFloat(p.bpjs_ketenagakerjaan) || 0;
+		if (parsedKes !== currKes || parsedTk !== currTk) {
+			onSave(p.nik, parsedKes, parsedTk);
+		}
+	};
+
+	return (
+		<>
+			<TableCell className="text-right">
+				<Input
+					type="number"
+					min="0"
+					step="1000"
+					value={kes}
+					placeholder="0"
+					onChange={(e) => setKes(e.target.value)}
+					onBlur={() => saveChanges(kes, tk)}
+					onKeyDown={(e) => {
+						if (e.key === "Enter") e.currentTarget.blur();
+					}}
+					disabled={disabled}
+					className="h-8 w-24 ml-auto text-xs font-mono text-right bg-white"
+				/>
+			</TableCell>
+			<TableCell className="text-right">
+				<Input
+					type="number"
+					min="0"
+					step="1000"
+					value={tk}
+					placeholder="0"
+					onChange={(e) => setTk(e.target.value)}
+					onBlur={() => saveChanges(kes, tk)}
+					onKeyDown={(e) => {
+						if (e.key === "Enter") e.currentTarget.blur();
+					}}
+					disabled={disabled}
+					className="h-8 w-24 ml-auto text-xs font-mono text-right bg-white"
+				/>
+			</TableCell>
+		</>
+	);
+}
+
 export default function MappingJenisModal({ isOpen, onClose }) {
 	const [activeTab, setActiveTab] = useState("mapping");
 	const [loading, setLoading] = useState(false);
@@ -59,6 +121,8 @@ export default function MappingJenisModal({ isOpen, onClose }) {
 	// Selection for bulk action
 	const [selectedNiks, setSelectedNiks] = useState([]);
 	const [bulkKategoriId, setBulkKategoriId] = useState("");
+	const [bulkBpjsKes, setBulkBpjsKes] = useState("");
+	const [bulkBpjsTk, setBulkBpjsTk] = useState("");
 
 	// Manage category form
 	const [newKategoriNama, setNewKategoriNama] = useState("");
@@ -108,6 +172,9 @@ export default function MappingJenisModal({ isOpen, onClose }) {
 			fetchDepartments();
 		} else {
 			setSelectedNiks([]);
+			setBulkKategoriId("");
+			setBulkBpjsKes("");
+			setBulkBpjsTk("");
 		}
 	}, [isOpen, fetchData, fetchDepartments]);
 
@@ -203,6 +270,81 @@ export default function MappingJenisModal({ isOpen, onClose }) {
 			toast.error("Gagal menyimpan mapping massal");
 		} finally {
 			setSaving(false);
+		}
+	};
+
+	// Save bulk BPJS
+	const handleApplyBulkBpjs = async () => {
+		if (selectedNiks.length === 0) return;
+		if (bulkBpjsKes === "" && bulkBpjsTk === "") {
+			toast.error("Isi nominal BPJS Kesehatan atau Ketenagakerjaan");
+			return;
+		}
+
+		try {
+			setSaving(true);
+			const kesVal = parseFloat(bulkBpjsKes) || 0;
+			const tkVal = parseFloat(bulkBpjsTk) || 0;
+			const res = await fetch("/api/gaji-pegawai/mapping", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					action: "set_bpjs_bulk",
+					nik_list: selectedNiks,
+					bpjs_kesehatan: kesVal,
+					bpjs_ketenagakerjaan: tkVal,
+				}),
+			});
+			const json = await res.json();
+			if (json.status === "success") {
+				toast.success(json.message || "Nominal BPJS massal berhasil disimpan");
+				setPegawaiList((prev) =>
+					prev.map((p) =>
+						selectedNiks.includes(p.nik)
+							? { ...p, bpjs_kesehatan: kesVal, bpjs_ketenagakerjaan: tkVal }
+							: p
+					)
+				);
+				setBulkBpjsKes("");
+				setBulkBpjsTk("");
+			} else {
+				toast.error(json.message);
+			}
+		} catch (err) {
+			toast.error("Gagal menyimpan nominal BPJS massal");
+		} finally {
+			setSaving(false);
+		}
+	};
+
+	// Save single BPJS
+	const handleSaveSingleBpjs = async (nik, kesVal, tkVal) => {
+		try {
+			const res = await fetch("/api/gaji-pegawai/mapping", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					action: "set_bpjs",
+					nik,
+					bpjs_kesehatan: kesVal,
+					bpjs_ketenagakerjaan: tkVal,
+				}),
+			});
+			const json = await res.json();
+			if (json.status === "success") {
+				toast.success("BPJS diperbarui");
+				setPegawaiList((prev) =>
+					prev.map((p) =>
+						p.nik === nik
+							? { ...p, bpjs_kesehatan: kesVal, bpjs_ketenagakerjaan: tkVal }
+							: p
+					)
+				);
+			} else {
+				toast.error(json.message || "Gagal menyimpan BPJS");
+			}
+		} catch (err) {
+			toast.error("Gagal menyimpan BPJS");
 		}
 	};
 
@@ -402,38 +544,77 @@ export default function MappingJenisModal({ isOpen, onClose }) {
 
 						{/* Bulk Action Toolbar */}
 						{selectedNiks.length > 0 && (
-							<div className="flex items-center justify-between p-2.5 px-4 bg-blue-50/70 border border-blue-200 rounded-lg text-xs animate-in fade-in duration-150">
-								<span className="font-medium text-blue-900">
+							<div className="flex flex-wrap items-center justify-between gap-3 p-2.5 px-4 bg-blue-50/70 border border-blue-200 rounded-lg text-xs animate-in fade-in duration-150">
+								<span className="font-medium text-blue-900 whitespace-nowrap">
 									Terpilih: <strong>{selectedNiks.length}</strong> pegawai
 								</span>
-								<div className="flex items-center gap-2">
-									<Select value={bulkKategoriId} onValueChange={setBulkKategoriId}>
-										<SelectTrigger className="w-[180px] h-8 text-xs bg-white border-blue-200">
-											<SelectValue placeholder="Pilih Kategori Tujuan..." />
-										</SelectTrigger>
-										<SelectContent>
-											<SelectItem value="none">-- Hapus Mapping --</SelectItem>
-											{kategoriList.map((k) => (
-												<SelectItem key={k.id} value={k.id.toString()}>
-													{k.nama}
-												</SelectItem>
-											))}
-										</SelectContent>
-									</Select>
-									<Button
-										size="sm"
-										onClick={handleApplyBulkMapping}
-										disabled={saving || !bulkKategoriId}
-										className="h-8 px-3 text-xs bg-blue-600 hover:bg-blue-700 text-white gap-1"
-									>
-										{saving ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
-										Terapkan
-									</Button>
+								<div className="flex flex-wrap items-center gap-2">
+									<div className="flex items-center gap-1.5">
+										<Select value={bulkKategoriId} onValueChange={setBulkKategoriId}>
+											<SelectTrigger className="w-[170px] h-8 text-xs bg-white border-blue-200">
+												<SelectValue placeholder="Pilih Kategori..." />
+											</SelectTrigger>
+											<SelectContent>
+												<SelectItem value="none">-- Hapus Mapping --</SelectItem>
+												{kategoriList.map((k) => (
+													<SelectItem key={k.id} value={k.id.toString()}>
+														{k.nama}
+													</SelectItem>
+												))}
+											</SelectContent>
+										</Select>
+										<Button
+											size="sm"
+											onClick={handleApplyBulkMapping}
+											disabled={saving || !bulkKategoriId}
+											className="h-8 px-2.5 text-xs bg-blue-600 hover:bg-blue-700 text-white gap-1"
+										>
+											{saving ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
+											Terapkan Kategori
+										</Button>
+									</div>
+
+									<div className="h-4 w-px bg-blue-300 mx-1 hidden sm:block" />
+
+									<div className="flex items-center gap-1.5">
+										<Input
+											type="number"
+											min="0"
+											step="1000"
+											placeholder="BPJS Kes..."
+											value={bulkBpjsKes}
+											onChange={(e) => setBulkBpjsKes(e.target.value)}
+											className="w-24 h-8 text-xs bg-white border-blue-200 text-right font-mono"
+										/>
+										<Input
+											type="number"
+											min="0"
+											step="1000"
+											placeholder="BPJS TK..."
+											value={bulkBpjsTk}
+											onChange={(e) => setBulkBpjsTk(e.target.value)}
+											className="w-24 h-8 text-xs bg-white border-blue-200 text-right font-mono"
+										/>
+										<Button
+											size="sm"
+											onClick={handleApplyBulkBpjs}
+											disabled={saving || (bulkBpjsKes === "" && bulkBpjsTk === "")}
+											className="h-8 px-2.5 text-xs bg-indigo-600 hover:bg-indigo-700 text-white gap-1"
+										>
+											{saving ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
+											Terapkan BPJS
+										</Button>
+									</div>
+
 									<Button
 										variant="ghost"
 										size="sm"
-										onClick={() => setSelectedNiks([])}
-										className="h-8 w-8 p-0 text-slate-500 hover:text-slate-800"
+										onClick={() => {
+											setSelectedNiks([]);
+											setBulkBpjsKes("");
+											setBulkBpjsTk("");
+										}}
+										className="h-8 w-8 p-0 text-slate-500 hover:text-slate-800 ml-1"
 									>
 										<X className="w-4 h-4" />
 									</Button>
@@ -458,20 +639,22 @@ export default function MappingJenisModal({ isOpen, onClose }) {
 										<TableHead className="text-xs">Nama</TableHead>
 										<TableHead className="text-xs">Mulai Kontrak</TableHead>
 										<TableHead className="text-xs">Departemen / Jabatan</TableHead>
-										<TableHead className="text-xs min-w-[180px]">Kategori Jenis</TableHead>
+										<TableHead className="text-xs min-w-[170px]">Kategori Jenis</TableHead>
+										<TableHead className="text-xs text-right min-w-[110px]">BPJS Kes</TableHead>
+										<TableHead className="text-xs text-right min-w-[110px]">BPJS TK</TableHead>
 									</TableRow>
 								</TableHeader>
 								<TableBody>
 									{loading ? (
 										<TableRow>
-											<TableCell colSpan={6} className="text-center py-12">
+											<TableCell colSpan={8} className="text-center py-12">
 												<Loader2 className="w-6 h-6 animate-spin mx-auto text-blue-600 mb-2" />
 												<span className="text-xs text-slate-500">Memuat pegawai...</span>
 											</TableCell>
 										</TableRow>
 									) : pegawaiList.length === 0 ? (
 										<TableRow>
-											<TableCell colSpan={6} className="text-center py-12 text-xs text-slate-500">
+											<TableCell colSpan={8} className="text-center py-12 text-xs text-slate-500">
 												Tidak ada data pegawai yang sesuai filter.
 											</TableCell>
 										</TableRow>
@@ -521,6 +704,11 @@ export default function MappingJenisModal({ isOpen, onClose }) {
 															</SelectContent>
 														</Select>
 													</TableCell>
+													<BpjsRowCells
+														p={p}
+														onSave={handleSaveSingleBpjs}
+														disabled={saving}
+													/>
 												</TableRow>
 											);
 										})
