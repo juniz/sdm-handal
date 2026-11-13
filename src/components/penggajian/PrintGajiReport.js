@@ -210,26 +210,26 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
 
         // Column styles (A4 Landscape = 277mm printable width)
         const columnStyles = groupByContract ? {
-            no: { halign: "center", cellWidth: 8 },
-            nama: { cellWidth: 50 },
-            tgl_kontrak: { halign: "center", cellWidth: 22 },
-            jabatan: { cellWidth: 32 },
-            jumlah: { halign: "right", cellWidth: 30 },
-            bpjs_kes: { halign: "right", cellWidth: 26 },
-            bpjs_tk: { halign: "right", cellWidth: 26 },
-            total: { halign: "right", cellWidth: 31 },
-            ttd1: { halign: "left", cellWidth: 26 },
-            ttd2: { halign: "left", cellWidth: 26 }
+            no: { halign: "center", cellWidth: 10 },
+            nama: { cellWidth: 54 },
+            tgl_kontrak: { halign: "center", cellWidth: 21 },
+            jabatan: { cellWidth: 42 },
+            jumlah: { halign: "right", cellWidth: 27 },
+            bpjs_kes: { halign: "right", cellWidth: 23 },
+            bpjs_tk: { halign: "right", cellWidth: 29 },
+            total: { halign: "right", cellWidth: 27 },
+            ttd1: { halign: "left", cellWidth: 22 },
+            ttd2: { halign: "left", cellWidth: 22 }
         } : {
             no: { halign: "center", cellWidth: 10 },
-            nama: { cellWidth: 58 },
-            jabatan: { cellWidth: 36 },
-            jumlah: { halign: "right", cellWidth: 30 },
-            bpjs_kes: { halign: "right", cellWidth: 27 },
-            bpjs_tk: { halign: "right", cellWidth: 27 },
-            total: { halign: "right", cellWidth: 31 },
-            ttd1: { halign: "left", cellWidth: 29 },
-            ttd2: { halign: "left", cellWidth: 29 }
+            nama: { cellWidth: 63 },
+            jabatan: { cellWidth: 48 },
+            jumlah: { halign: "right", cellWidth: 28 },
+            bpjs_kes: { halign: "right", cellWidth: 24 },
+            bpjs_tk: { halign: "right", cellWidth: 30 },
+            total: { halign: "right", cellWidth: 28 },
+            ttd1: { halign: "left", cellWidth: 23 },
+            ttd2: { halign: "left", cellWidth: 23 }
         };
 
         // Column indices for totals
@@ -322,8 +322,8 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
                     bpjs_kes: `Rp ${formatNumber(bpjsKesehatan)}`,
                     bpjs_tk: `Rp ${formatNumber(bpjsTK)}`,
                     total: `Rp ${formatNumber(jumlahDiterima)}`,
-                    ttd1: isOdd ? `${index + 1}. ....................` : "",
-                    ttd2: !isOdd ? `${index + 1}. ....................` : ""
+                    ttd1: isOdd ? `${index + 1}. ............` : "",
+                    ttd2: !isOdd ? `${index + 1}. ............` : ""
                 };
 
                 if (groupByContract) {
@@ -371,6 +371,31 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
                     minCellHeight: 9
                 },
                 columnStyles: columnStyles,
+                tableWidth: 277,
+                didParseCell: (data) => {
+                    const colKey = data.column.dataKey;
+                    const colCfg = columnStyles[colKey];
+                    if (colCfg && colCfg.cellWidth && data.cell.colSpan === 1) {
+                        data.cell.styles.cellWidth = colCfg.cellWidth;
+                        const padObj = data.cell.styles.cellPadding;
+                        const hPad = typeof padObj === "number"
+                            ? padObj * 2
+                            : ((padObj?.left ?? 1.5) + (padObj?.right ?? 1.5));
+                        const availWidth = colCfg.cellWidth - hPad - 0.5;
+                        const rawLines = Array.isArray(data.cell.text) ? data.cell.text : [String(data.cell.text || "")];
+                        pdf.setFont("helvetica", data.cell.styles.fontStyle || "normal");
+                        pdf.setFontSize(data.cell.styles.fontSize || 10);
+                        let maxLineWidth = 0;
+                        for (const line of rawLines) {
+                            const w = pdf.getTextWidth(line);
+                            if (w > maxLineWidth) maxLineWidth = w;
+                        }
+                        if (maxLineWidth > availWidth && maxLineWidth > 0) {
+                            const scaled = Math.max(6.5, Math.floor(((data.cell.styles.fontSize || 10) * (availWidth / maxLineWidth)) * 10) / 10);
+                            data.cell.styles.fontSize = scaled;
+                        }
+                    }
+                },
                 willDrawCell: (data) => {
                     if (data.section === "foot") {
                         const p = data.pageNumber;
