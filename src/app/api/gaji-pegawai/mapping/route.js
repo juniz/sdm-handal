@@ -48,7 +48,8 @@ export async function GET(request) {
 		const search = searchParams.get("search") || "";
 		const departemen = searchParams.get("departemen") || "";
 		const kategori_id = searchParams.get("kategori_id") || "";
-		const hanya_2018 = searchParams.get("hanya_2018") !== "false"; // default true
+		const filter_kontrak_param = searchParams.get("filter_kontrak");
+		const filter_kontrak = filter_kontrak_param || (searchParams.get("hanya_2018") === "false" ? "all" : "gte_2018");
 
 		// Ambil list kategori
 		const kategoriList = await rawQuery(
@@ -76,7 +77,9 @@ export async function GET(request) {
 			params.push(parseInt(kategori_id));
 		}
 
-		if (hanya_2018) {
+		if (filter_kontrak === "lt_2018") {
+			whereClause += " AND (YEAR(p.mulai_kontrak) < 2018 AND p.mulai_kontrak IS NOT NULL)";
+		} else if (filter_kontrak === "gte_2018") {
 			whereClause += " AND (YEAR(p.mulai_kontrak) >= 2018 OR p.mulai_kontrak IS NULL)";
 		}
 
