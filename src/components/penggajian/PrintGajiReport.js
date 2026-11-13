@@ -235,11 +235,11 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
         };
 
         // Column indices for totals
-        const jumlahColIdx = groupByContract ? 6 : 5;
-        const bpjsKesColIdx = groupByContract ? 7 : 6;
-        const bpjsTkColIdx = groupByContract ? 8 : 7;
-        const totalColIdx = groupByContract ? 9 : 8;
-        const normalHeaderColCount = groupByContract ? 10 : 9;
+        const jumlahColIdx = groupByContract ? 4 : 3;
+        const bpjsKesColIdx = groupByContract ? 5 : 4;
+        const bpjsTkColIdx = groupByContract ? 6 : 5;
+        const totalColIdx = groupByContract ? 7 : 6;
+        const normalHeaderColCount = groupByContract ? 8 : 7;
 
         // Determine groups by contract year (< 2018 and >= 2018, with >= 2018 split by category)
         let groupsToRender = [];
@@ -312,8 +312,6 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
                     itemRef: item,
                     no: index + 1,
                     nama: item.nama || "-",
-                    pangkat: "-",
-                    nip: "-",
                     jabatan: item.jabatan || "-",
                     jumlah: `Rp ${formatNumber(item.gaji)}`,
                     bpjs_kes: `Rp ${formatNumber(bpjsKesehatan)}`,
@@ -561,7 +559,7 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
                 showFoot: 'everyPage',
                 showHead: 'firstPage',
                 foot: [[
-                    { content: "JUMLAH DIPINDAHKAN", colSpan: groupByContract ? 6 : 5, styles: { halign: "left", fontStyle: "bold", fontSize: 8, cellPadding: { left: 5, top: 2, bottom: 2 } } },
+                    { content: "JUMLAH DIPINDAHKAN", colSpan: groupByContract ? 4 : 3, styles: { halign: "left", fontStyle: "bold", fontSize: 8, cellPadding: { left: 5, top: 2, bottom: 2 } } },
                     { content: "", styles: { halign: "right", fontStyle: "bold", fontSize: 7.5 } },
                     { content: "", styles: { halign: "right", fontStyle: "bold", fontSize: 7.5 } },
                     { content: "", styles: { halign: "right", fontStyle: "bold", fontSize: 7.5 } },
