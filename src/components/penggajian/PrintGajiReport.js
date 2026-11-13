@@ -381,9 +381,9 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
 
                         if (data.column.index === 0) {
                             data.cell.styles.halign = "left";
-                            data.cell.styles.fontSize = 8;
+                            data.cell.styles.fontSize = 12;
                             data.cell.styles.valign = "middle";
-                            data.cell.styles.cellPadding = { left: 5, top: 2, bottom: 2 };
+                            data.cell.styles.cellPadding = { left: 4, top: 2, bottom: 2 };
                             
                             if (isTotalLastPage) {
                                 data.cell.text = ["TOTAL"];
@@ -395,7 +395,7 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
                         if (totalsToUse) {
                             if (data.column.index >= jumlahColIdx && data.column.index <= totalColIdx) {
                                 data.cell.styles.halign = "right";
-                                data.cell.styles.fontSize = 7.5;
+                                data.cell.styles.fontSize = 12;
                                 data.cell.styles.valign = "middle";
                                 data.cell.styles.cellPadding = { right: 2, top: 2, bottom: 2 };
                             }
@@ -485,7 +485,7 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
                         const headerY = 20; 
                         const broughtForwardY = 32; 
                         const headerHeight = 12;
-                        const rowHeight = 8;
+                        const rowHeight = 9;
                         
                         const tableColumns = data.table.columns;
                         const marginLeft = data.settings.margin.left;
@@ -498,7 +498,7 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
                         });
                         const tableWidth = currentX - marginLeft;
                         
-                        pdf.setFontSize(7.5);
+                        pdf.setFontSize(12);
                         pdf.setFont("helvetica", "bold");
                         pdf.setDrawColor(0);
                         pdf.setLineWidth(0.1);
@@ -540,7 +540,7 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
                             }
                         });
 
-                        pdf.setFontSize(8);
+                        pdf.setFontSize(12);
                         pdf.setFont("helvetica", "bold");
                         pdf.setFillColor(255, 255, 255);
                         
@@ -566,11 +566,11 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
                 showFoot: 'everyPage',
                 showHead: 'firstPage',
                 foot: [[
-                    { content: "JUMLAH DIPINDAHKAN", colSpan: groupByContract ? 4 : 3, styles: { halign: "left", fontStyle: "bold", fontSize: 8, cellPadding: { left: 5, top: 2, bottom: 2 } } },
-                    { content: "", styles: { halign: "right", fontStyle: "bold", fontSize: 7.5 } },
-                    { content: "", styles: { halign: "right", fontStyle: "bold", fontSize: 7.5 } },
-                    { content: "", styles: { halign: "right", fontStyle: "bold", fontSize: 7.5 } },
-                    { content: "", styles: { halign: "right", fontStyle: "bold", fontSize: 7.5 } },
+                    { content: "JUMLAH DIPINDAHKAN", colSpan: groupByContract ? 4 : 3, styles: { halign: "left", fontStyle: "bold", fontSize: 12, cellPadding: { left: 4, top: 2, bottom: 2 } } },
+                    { content: "", styles: { halign: "right", fontStyle: "bold", fontSize: 12 } },
+                    { content: "", styles: { halign: "right", fontStyle: "bold", fontSize: 12 } },
+                    { content: "", styles: { halign: "right", fontStyle: "bold", fontSize: 12 } },
+                    { content: "", styles: { halign: "right", fontStyle: "bold", fontSize: 12 } },
                     { content: "", colSpan: 2 }
                 ]],
                 footStyles: {
@@ -578,7 +578,7 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
                     textColor: [0, 0, 0],
                     lineWidth: 0.1,
                     lineColor: [0, 0, 0],
-                    fontSize: 7.5,
+                    fontSize: 12,
                     fontStyle: "bold",
                     valign: "middle",
                     cellPadding: { top: 2, bottom: 2, left: 1, right: 2 }
@@ -599,22 +599,22 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
                 currentY = 20;
             }
 
-            pdf.setFontSize(10);
+            pdf.setFontSize(12);
             pdf.setFont("helvetica", "normal");
             
             pdf.text("MENGETAHUI", 40, currentY, { align: "center" });
             pdf.setFont("helvetica", "bold");
-            pdf.text("KEPALA RUMAH SAKIT BHAYANGKARA TK. III NGANJUK", 40, currentY + 5, { align: "center", maxWidth: 60 });
+            pdf.text("KEPALA RUMAH SAKIT BHAYANGKARA TK. III NGANJUK", 40, currentY + 5, { align: "center", maxWidth: 65 });
             
             pdf.setLineWidth(0.2);
             pdf.line(10, currentY + 40, 70, currentY + 40);
             pdf.text(settings.karumkit_nama, 40, currentY + 39, { align: "center" });
-            pdf.setFont("helvetica", "bold");
-            pdf.setFontSize(8);
+            pdf.setFont("helvetica", "normal");
+            pdf.setFontSize(12);
             const karumkitNRP = settings.karumkit_nip.replace(/NRP\s+/i, '');
-            pdf.text(`${settings.karumkit_pangkat} NRP ${karumkitNRP}`, 40, currentY + 44, { align: "center" });
+            pdf.text(`${settings.karumkit_pangkat} NRP ${karumkitNRP}`, 40, currentY + 45, { align: "center" });
 
-            pdf.setFontSize(10);
+            pdf.setFontSize(12);
             const today = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase();
             pdf.text(`NGANJUK, ${today}`, pageWidth - 40, currentY, { align: "center" });
             pdf.setFont("helvetica", "bold");
@@ -622,9 +622,10 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
             
             pdf.line(pageWidth - 70, currentY + 40, pageWidth - 10, currentY + 40);
             pdf.text(settings.bendahara_nama, pageWidth - 40, currentY + 39, { align: "center" });
-            pdf.setFontSize(8);
+            pdf.setFont("helvetica", "normal");
+            pdf.setFontSize(12);
             const bendaharaNIP = settings.bendahara_nip.replace(/NIP\s+/i, '');
-            pdf.text(`${settings.bendahara_pangkat} NIP ${bendaharaNIP}`, pageWidth - 40, currentY + 44, { align: "center" });
+            pdf.text(`${settings.bendahara_pangkat} NIP ${bendaharaNIP}`, pageWidth - 40, currentY + 45, { align: "center" });
         }
 
         // Preview PDF in new tab
