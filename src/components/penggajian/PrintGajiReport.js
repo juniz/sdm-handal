@@ -103,33 +103,38 @@ const drawSignatureBlock = (pdf, settings) => {
         currentY = 20;
     }
 
+    const leftX = 55;
+    const rightX = pageWidth - 55;
+
     pdf.setFontSize(10);
     pdf.setFont("helvetica", "normal");
 
-    pdf.text("MENGETAHUI", 40, currentY, { align: "center" });
+    pdf.text("MENGETAHUI", leftX, currentY, { align: "center" });
     pdf.setFont("helvetica", "bold");
-    pdf.text("KEPALA RUMAH SAKIT BHAYANGKARA TK. III NGANJUK", 40, currentY + 5, { align: "center", maxWidth: 65 });
+    pdf.text("KEPALA RUMAH SAKIT BHAYANGKARA TK. III NGANJUK", leftX, currentY + 5, { align: "center", maxWidth: 75 });
 
     pdf.setLineWidth(0.2);
-    pdf.line(10, currentY + 40, 70, currentY + 40);
-    pdf.text(settings.karumkit_nama, 40, currentY + 39, { align: "center" });
+    pdf.line(20, currentY + 40, 90, currentY + 40);
+    pdf.text((settings.karumkit_nama || "").trim(), leftX, currentY + 39, { align: "center" });
     pdf.setFont("helvetica", "normal");
     pdf.setFontSize(10);
-    const karumkitNRP = (settings.karumkit_nip || "").replace(/NRP\s+/i, '');
-    pdf.text(`${settings.karumkit_pangkat} NRP ${karumkitNRP}`, 40, currentY + 45, { align: "center" });
+    const karumkitPangkat = (settings.karumkit_pangkat || "").trim();
+    const karumkitNRP = (settings.karumkit_nip || "").replace(/NRP\s+/i, '').trim();
+    pdf.text(`${karumkitPangkat} NRP ${karumkitNRP}`, leftX, currentY + 45, { align: "center" });
 
     pdf.setFontSize(10);
     const today = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase();
-    pdf.text(`NGANJUK, ${today}`, pageWidth - 40, currentY, { align: "center" });
+    pdf.text(`NGANJUK, ${today}`, rightX, currentY, { align: "center" });
     pdf.setFont("helvetica", "bold");
-    pdf.text("BENDAHARA PENGELUARAN", pageWidth - 40, currentY + 5, { align: "center" });
+    pdf.text("BENDAHARA PENGELUARAN", rightX, currentY + 5, { align: "center" });
 
-    pdf.line(pageWidth - 70, currentY + 40, pageWidth - 10, currentY + 40);
-    pdf.text(settings.bendahara_nama, pageWidth - 40, currentY + 39, { align: "center" });
+    pdf.line(pageWidth - 90, currentY + 40, pageWidth - 20, currentY + 40);
+    pdf.text((settings.bendahara_nama || "").trim(), rightX, currentY + 39, { align: "center" });
     pdf.setFont("helvetica", "normal");
     pdf.setFontSize(10);
-    const bendaharaNIP = (settings.bendahara_nip || "").replace(/NIP\s+/i, '');
-    pdf.text(`${settings.bendahara_pangkat} NIP ${bendaharaNIP}`, pageWidth - 40, currentY + 45, { align: "center" });
+    const bendaharaPangkat = (settings.bendahara_pangkat || "").trim();
+    const bendaharaNIP = (settings.bendahara_nip || "").replace(/NIP\s+/i, '').trim();
+    pdf.text(`${bendaharaPangkat} NIP ${bendaharaNIP}`, rightX, currentY + 45, { align: "center" });
 };
 
 
