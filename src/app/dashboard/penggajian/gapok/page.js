@@ -52,8 +52,12 @@ import {
     Users,
     CheckCircle2,
     X,
-    RotateCcw
+    RotateCcw,
+    Printer,
+    Sparkles
 } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { printTunjanganRadiologiReport } from "@/components/penggajian/PrintGajiReport";
 import { toast } from "sonner";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -102,6 +106,20 @@ export default function GajiPokokPage() {
     // Filter state
     const [departments, setDepartments] = useState([]);
     const [selectedDepartment, setSelectedDepartment] = useState("all");
+
+    // Tab & Tunjangan Khusus Radiologi state
+    const [activeTab, setActiveTab] = useState("gapok");
+    const [radData, setRadData] = useState([]);
+    const [radLoading, setRadLoading] = useState(false);
+    const [radLoaded, setRadLoaded] = useState(false);
+    const [isRadEditOpen, setIsRadEditOpen] = useState(false);
+    const [radEditingEmployee, setRadEditingEmployee] = useState(null);
+    const [radNominalInput, setRadNominalInput] = useState("");
+    const [isSavingRad, setIsSavingRad] = useState(false);
+    const [isRadPrintOpen, setIsRadPrintOpen] = useState(false);
+    const [radPrintMonth, setRadPrintMonth] = useState(new Date().getMonth() + 1);
+    const [radPrintYear, setRadPrintYear] = useState(new Date().getFullYear());
+    const [isRadPrinting, setIsRadPrinting] = useState(false);
 
     // Dynamic year list: currentYear + 1 down to currentYear - 5
     const years = [
@@ -350,6 +368,100 @@ export default function GajiPokokPage() {
     const hasActiveFilters = Boolean(search || selectedDepartment !== "all" || showUnsetOnly);
     const configuredCount = showUnsetOnly ? 0 : Math.max(0, totalRecords - unsetTotal);
 
+    const fetchRadiologiData = async () => {
+        setRadLoading(true);
+        try {
+            const response = await fetch("/api/gaji-pegawai/tunjangan-radiologi");
+            const result = await response.json();
+            if (result.status !== "success") {
+                throw new Error(result.message || "Gagal mengambil data tunjangan radiologi");
+            }
+            setRadData(result.data || []);
+            setRadLoaded(true);
+        } catch (error) {
+            toast.error("Gagal memuat data radiologi", {
+                description: error.message || "Tidak dapat menghubungi server"
+            });
+        } finally {
+            setRadLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        if (activeTab === "radiologi" && !radLoaded) {
+            fetchRadiologiData();
+        }
+    }, [activeTab, radLoaded]);
+
+    const handleRadEditClick = (employee) => {
+        setRadEditingEmployee(employee);
+        setRadNominalInput(String(Number(employee.tunjangan || 0)));
+        setIsRadEditOpen(true);
+    };
+
+    const handleSaveRadTunjangan = async (e) => {
+        e.preventDefault();
+        if (!radEditingEmployee) return;
+
+        const nominal = Number(radNominalInput);
+        if (!Number.isFinite(nominal) || nominal < 0) {
+            toast.error("Nominal tunjangan tidak valid");
+            return;
+        }
+
+        setIsSavingRad(true);
+        try {
+            const response = await fetch("/api/gaji-pegawai/tunjangan-radiologi", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    nik: radEditingEmployee.nik,
+                    tunjangan: nominal,
+                }),
+            });
+            const result = await response.json();
+            if (!response.ok || result.status !== "success") {
+                throw new Error(result.message || "Gagal menyimpan tunjangan");
+            }
+
+            setRadData(prev =>
+                prev.map(item =>
+                    item.nik === radEditingEmployee.nik
+                        ? { ...item, tunjangan: nominal }
+                        : item
+                )
+            );
+            toast.success("Berhasil Simpan", {
+                description: `Tunjangan khusus untuk ${radEditingEmployee.nama} diperbarui.`
+            });
+            setIsRadEditOpen(false);
+        } catch (error) {
+            toast.error("Gagal Simpan", {
+                description: error.message || "Gagal menyimpan data ke server"
+            });
+        } finally {
+            setIsSavingRad(false);
+        }
+    };
+
+    const handlePrintRadiologi = async () => {
+        setIsRadPrinting(true);
+        try {
+            await printTunjanganRadiologiReport(radPrintMonth, radPrintYear);
+            toast.success("Laporan PDF dibuka");
+            setIsRadPrintOpen(false);
+        } catch (error) {
+            toast.error("Gagal Cetak Laporan", {
+                description: error.message || "Terjadi kesalahan saat membuat PDF"
+            });
+        } finally {
+            setIsRadPrinting(false);
+        }
+    };
+
+    const radConfiguredCount = radData.filter(p => Number(p.tunjangan) > 0).length;
+    const radTotalAnggaran = radData.reduce((sum, p) => sum + Number(p.tunjangan || 0), 0);
+
     const handleResetFilters = () => {
         setSearch("");
         setSelectedDepartment("all");
@@ -373,24 +485,50 @@ export default function GajiPokokPage() {
                     </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
-                    <Button 
-                        variant="outline"
-                        onClick={() => { setImportResult(null); setImportFile(null); setIsImportOpen(true); }}
-                        className="gap-2 border-slate-200 text-slate-700 hover:bg-slate-50 bg-white shadow-xs h-10 font-medium"
-                    >
-                        <Upload className="w-4 h-4 text-emerald-600" aria-hidden="true" />
-                        Import Excel
-                    </Button>
-                    <Button 
-                        onClick={() => { setGenerateStep("select"); setIsGenerateOpen(true); }} 
-                        className="gap-2 bg-sky-600 hover:bg-sky-700 text-white shadow-xs h-10 font-medium"
-                    >
-                        <FilePlus className="w-4 h-4" aria-hidden="true" />
-                        Generate Gaji
-                    </Button>
+                    {activeTab === "gapok" ? (
+                        <>
+                            <Button 
+                                variant="outline"
+                                onClick={() => { setImportResult(null); setImportFile(null); setIsImportOpen(true); }}
+                                className="gap-2 border-slate-200 text-slate-700 hover:bg-slate-50 bg-white shadow-xs h-10 font-medium"
+                            >
+                                <Upload className="w-4 h-4 text-emerald-600" aria-hidden="true" />
+                                Import Excel
+                            </Button>
+                            <Button 
+                                onClick={() => { setGenerateStep("select"); setIsGenerateOpen(true); }} 
+                                className="gap-2 bg-sky-600 hover:bg-sky-700 text-white shadow-xs h-10 font-medium"
+                            >
+                                <FilePlus className="w-4 h-4" aria-hidden="true" />
+                                Generate Gaji
+                            </Button>
+                        </>
+                    ) : (
+                        <Button
+                            onClick={() => setIsRadPrintOpen(true)}
+                            disabled={radLoading || radData.length === 0}
+                            className="gap-2 bg-sky-600 hover:bg-sky-700 text-white shadow-xs h-10 font-medium"
+                        >
+                            <Printer className="w-4 h-4" aria-hidden="true" />
+                            Cetak Rekap Tunjangan
+                        </Button>
+                    )}
                 </div>
             </div>
 
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+                <TabsList className="bg-slate-100 p-1">
+                    <TabsTrigger value="gapok" className="gap-2 text-xs sm:text-sm">
+                        <Banknote className="w-4 h-4" aria-hidden="true" />
+                        Gaji Pokok Pegawai
+                    </TabsTrigger>
+                    <TabsTrigger value="radiologi" className="gap-2 text-xs sm:text-sm">
+                        <Sparkles className="w-4 h-4" aria-hidden="true" />
+                        Tunjangan Khusus Radiologi
+                    </TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="gapok" className="space-y-6 mt-0">
             {/* KPI Summary Strip */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-4">
                 {/* Total Pegawai Card */}
@@ -769,6 +907,202 @@ export default function GajiPokokPage() {
                     </div>
                 </CardContent>
             </Card>
+                </TabsContent>
+
+                <TabsContent value="radiologi" className="space-y-6 mt-0">
+                    {/* KPI Summary Strip Radiologi */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-4">
+                        <div className="p-4 rounded-xl border border-slate-200 bg-white shadow-xs flex items-center justify-between">
+                            <div className="space-y-1">
+                                <span className="text-xs font-medium text-slate-500 block uppercase tracking-wider">
+                                    Total Pegawai Radiologi
+                                </span>
+                                <div className="text-2xl font-bold font-figtree text-slate-900 tabular-nums">
+                                    {radData.length}
+                                </div>
+                                <span className="text-[11px] text-slate-500 block">
+                                    Unit INST. RADIOLOGI aktif
+                                </span>
+                            </div>
+                            <div className="p-2.5 rounded-lg bg-sky-50 border border-sky-100 text-sky-600 shrink-0">
+                                <Users className="w-5 h-5" aria-hidden="true" />
+                            </div>
+                        </div>
+
+                        <div className="p-4 rounded-xl border border-slate-200 bg-white shadow-xs flex items-center justify-between">
+                            <div className="space-y-1">
+                                <span className="text-xs font-medium text-slate-500 block uppercase tracking-wider">
+                                    Tunjangan Terisi
+                                </span>
+                                <div className="text-2xl font-bold font-figtree text-emerald-700 tabular-nums">
+                                    {radConfiguredCount}
+                                </div>
+                                <span className="text-[11px] text-emerald-600 block">
+                                    Dari {radData.length} pegawai radiologi
+                                </span>
+                            </div>
+                            <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-100 text-emerald-600 shrink-0">
+                                <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
+                            </div>
+                        </div>
+
+                        <div className="p-4 rounded-xl border border-slate-200 bg-white shadow-xs flex items-center justify-between">
+                            <div className="space-y-1">
+                                <span className="text-xs font-medium text-slate-500 block uppercase tracking-wider">
+                                    Total Anggaran Tunjangan
+                                </span>
+                                <div className="text-xl md:text-2xl font-bold font-figtree text-slate-900 tabular-nums">
+                                    {formatCurrency(radTotalAnggaran)}
+                                </div>
+                                <span className="text-[11px] text-slate-500 block">
+                                    Akumulasi tunjangan khusus
+                                </span>
+                            </div>
+                            <div className="p-2.5 rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-600 shrink-0">
+                                <Banknote className="w-5 h-5" aria-hidden="true" />
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Radiologi Table Card */}
+                    <Card className="border-slate-200 shadow-xs">
+                        <CardHeader className="pb-4">
+                            <CardTitle className="text-lg font-figtree font-semibold text-slate-900">
+                                Daftar Pegawai Unit Radiologi
+                            </CardTitle>
+                            <CardDescription className="text-slate-500 text-xs">
+                                Atur besaran tunjangan khusus untuk masing-masing pegawai aktif departemen INST. RADIOLOGI
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent className="p-0 sm:p-6 sm:pt-0">
+                            <div className="hidden md:block rounded-lg border border-slate-200 overflow-hidden">
+                                <Table>
+                                    <TableHeader className="bg-slate-50">
+                                        <TableRow>
+                                            <TableHead className="font-semibold text-slate-700 text-xs uppercase tracking-wider w-[140px]">NIK</TableHead>
+                                            <TableHead className="font-semibold text-slate-700 text-xs uppercase tracking-wider">Nama Pegawai</TableHead>
+                                            <TableHead className="font-semibold text-slate-700 text-xs uppercase tracking-wider">Departemen</TableHead>
+                                            <TableHead className="font-semibold text-slate-700 text-xs uppercase tracking-wider">Jabatan</TableHead>
+                                            <TableHead className="w-[180px] text-right font-semibold text-slate-700 text-xs uppercase tracking-wider">Tunjangan Khusus</TableHead>
+                                            <TableHead className="w-[90px] text-center">
+                                                <span className="sr-only">Aksi</span>
+                                            </TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {radLoading ? (
+                                            <TableRow>
+                                                <TableCell colSpan={6} className="h-32 text-center">
+                                                    <div className="flex justify-center items-center gap-2">
+                                                        <Loader2 className="h-5 w-5 animate-spin text-sky-600" aria-hidden="true" />
+                                                        <span className="text-slate-500 font-medium text-sm">Memuat data radiologi...</span>
+                                                    </div>
+                                                </TableCell>
+                                            </TableRow>
+                                        ) : radData.length === 0 ? (
+                                            <TableRow>
+                                                <TableCell colSpan={6} className="h-32 text-center text-slate-500">
+                                                    Tidak ada pegawai aktif di unit Radiologi
+                                                </TableCell>
+                                            </TableRow>
+                                        ) : (
+                                            radData.map((pegawai) => {
+                                                const nominal = Number(pegawai.tunjangan || 0);
+                                                return (
+                                                    <TableRow key={pegawai.id || pegawai.nik} className="hover:bg-sky-50/40 transition-colors">
+                                                        <TableCell className="font-mono text-xs text-slate-700 font-medium">{pegawai.nik}</TableCell>
+                                                        <TableCell className="font-medium text-slate-900">{pegawai.nama}</TableCell>
+                                                        <TableCell className="text-slate-600 text-sm">{pegawai.nama_departemen || pegawai.departemen || "-"}</TableCell>
+                                                        <TableCell className="text-slate-600 text-sm">{pegawai.jabatan || "-"}</TableCell>
+                                                        <TableCell className="text-right tabular-nums">
+                                                            {nominal <= 0 ? (
+                                                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200">
+                                                                    Belum diatur
+                                                                </span>
+                                                            ) : (
+                                                                <span className="font-semibold text-slate-900 text-sm">
+                                                                    {formatCurrency(nominal)}
+                                                                </span>
+                                                            )}
+                                                        </TableCell>
+                                                        <TableCell className="text-center">
+                                                            <Button
+                                                                size="sm"
+                                                                variant="outline"
+                                                                onClick={() => handleRadEditClick(pegawai)}
+                                                                className="h-8 px-2.5 text-xs font-medium text-sky-700 border-sky-200 hover:bg-sky-50 hover:text-sky-800 gap-1.5"
+                                                                aria-label={`Edit tunjangan ${pegawai.nama}`}
+                                                            >
+                                                                <Pencil className="h-3.5 w-3.5 text-sky-600" aria-hidden="true" />
+                                                                Edit
+                                                            </Button>
+                                                        </TableCell>
+                                                    </TableRow>
+                                                );
+                                            })
+                                        )}
+                                    </TableBody>
+                                </Table>
+                            </div>
+
+                            {/* Mobile Card View Radiologi */}
+                            <div className="md:hidden border-t sm:border border-slate-200 sm:rounded-lg overflow-hidden divide-y divide-slate-100 bg-white">
+                                {radLoading ? (
+                                    <div className="p-8 text-center flex justify-center items-center gap-2">
+                                        <Loader2 className="h-5 w-5 animate-spin text-sky-600" aria-hidden="true" />
+                                        <span className="text-slate-500 font-medium text-sm">Memuat data radiologi...</span>
+                                    </div>
+                                ) : radData.length === 0 ? (
+                                    <div className="p-8 text-center text-slate-500 text-sm">
+                                        Tidak ada pegawai aktif di unit Radiologi
+                                    </div>
+                                ) : (
+                                    radData.map((pegawai) => {
+                                        const nominal = Number(pegawai.tunjangan || 0);
+                                        return (
+                                            <div key={pegawai.id || pegawai.nik} className="p-4 space-y-2.5">
+                                                <div className="flex items-start justify-between gap-2">
+                                                    <div className="space-y-0.5 min-w-0">
+                                                        <p className="font-semibold text-slate-900 text-sm truncate">{pegawai.nama}</p>
+                                                        <p className="text-xs text-slate-500 font-mono">{pegawai.nik}</p>
+                                                    </div>
+                                                    <Button
+                                                        size="sm"
+                                                        variant="outline"
+                                                        onClick={() => handleRadEditClick(pegawai)}
+                                                        className="h-8 px-2.5 text-xs font-medium text-sky-700 border-sky-200 hover:bg-sky-50 shrink-0 gap-1"
+                                                        aria-label={`Edit tunjangan ${pegawai.nama}`}
+                                                    >
+                                                        <Pencil className="h-3.5 w-3.5 text-sky-600" aria-hidden="true" />
+                                                        Edit
+                                                    </Button>
+                                                </div>
+                                                <div className="text-xs text-slate-600 flex flex-wrap items-center gap-1.5">
+                                                    <span className="font-medium text-slate-700">{pegawai.nama_departemen || pegawai.departemen || "-"}</span>
+                                                    <span className="text-slate-300">•</span>
+                                                    <span>{pegawai.jabatan || "-"}</span>
+                                                </div>
+                                                <div className="flex items-center justify-between pt-1.5 border-t border-slate-100">
+                                                    <span className="text-xs text-slate-500 font-medium">Tunjangan Khusus:</span>
+                                                    {nominal <= 0 ? (
+                                                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200">
+                                                            Belum diatur
+                                                        </span>
+                                                    ) : (
+                                                        <span className="font-semibold text-slate-900 text-sm tabular-nums">
+                                                            {formatCurrency(nominal)}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        );
+                                    })
+                                )}
+                            </div>
+                        </CardContent>
+                    </Card>
+                </TabsContent>
+            </Tabs>
 
             {/* Generate Dialog */}
             <Dialog open={isGenerateOpen} onOpenChange={(open) => { setIsGenerateOpen(open); if (!open) setGenerateStep("select"); }}>
@@ -1061,6 +1395,147 @@ export default function GajiPokokPage() {
                             </DialogFooter>
                         </form>
                     </div>
+                </DialogContent>
+            </Dialog>
+
+            {/* Edit Tunjangan Radiologi Dialog */}
+            <Dialog open={isRadEditOpen} onOpenChange={setIsRadEditOpen}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle className="text-slate-900 font-figtree flex items-center gap-2">
+                            <Pencil className="w-4 h-4 text-sky-600" aria-hidden="true" />
+                            Update Tunjangan Khusus Radiologi
+                        </DialogTitle>
+                        <DialogDescription className="text-slate-500 text-xs">
+                            Perbarui besaran tunjangan khusus unit Radiologi untuk pegawai di bawah ini.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <form onSubmit={handleSaveRadTunjangan} className="space-y-4 pt-1">
+                        <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
+                            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">Pegawai</span>
+                            <div className="text-sm font-semibold text-slate-900">{radEditingEmployee?.nama}</div>
+                            <div className="text-xs font-mono text-slate-500">NIK: {radEditingEmployee?.nik}</div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <label htmlFor="rad-tunjangan-input" className="text-slate-700 text-xs font-semibold block">
+                                Nominal Tunjangan Khusus (Rp)
+                            </label>
+                            <Input
+                                id="rad-tunjangan-input"
+                                type="number"
+                                min="0"
+                                placeholder="0"
+                                value={radNominalInput}
+                                onChange={(e) => setRadNominalInput(e.target.value)}
+                                className="border-slate-200 bg-white h-10 text-sm focus-visible:ring-sky-500"
+                            />
+                            {Number(radNominalInput) > 0 && (
+                                <div className="text-xs font-semibold text-sky-800 bg-sky-50 border border-sky-200 px-2.5 py-1 rounded inline-block tabular-nums">
+                                    Preview: {formatCurrency(Number(radNominalInput))}
+                                </div>
+                            )}
+                            <p className="text-[11px] text-slate-500">
+                                Ketik angka tanpa tanda titik atau koma pemisah (isi 0 untuk menghapus tunjangan).
+                            </p>
+                        </div>
+
+                        <DialogFooter className="gap-2 sm:gap-3 pt-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setIsRadEditOpen(false)}
+                                disabled={isSavingRad}
+                                className="border-slate-200"
+                            >
+                                Batal
+                            </Button>
+                            <Button
+                                type="submit"
+                                disabled={isSavingRad}
+                                className="bg-sky-600 hover:bg-sky-700 text-white"
+                            >
+                                {isSavingRad && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                Simpan Perubahan
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
+            {/* Cetak Rekap Tunjangan Radiologi Dialog */}
+            <Dialog open={isRadPrintOpen} onOpenChange={setIsRadPrintOpen}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2 text-slate-900 font-figtree">
+                            <Printer className="w-5 h-5 text-sky-600" aria-hidden="true" />
+                            Cetak Rekap Tunjangan Radiologi
+                        </DialogTitle>
+                        <DialogDescription className="text-slate-500 text-xs">
+                            Pilih bulan dan tahun laporan untuk mencetak rekapitulasi tunjangan khusus unit Radiologi.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <div className="grid grid-cols-2 gap-4 py-3">
+                        <div className="space-y-1.5">
+                            <label htmlFor="rad-print-month" className="text-xs font-semibold text-slate-700">Bulan</label>
+                            <Select
+                                value={radPrintMonth.toString()}
+                                onValueChange={(val) => setRadPrintMonth(parseInt(val, 10))}
+                            >
+                                <SelectTrigger id="rad-print-month" className="h-10 border-slate-200 bg-white">
+                                    <SelectValue placeholder="Bulan" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+                                        <SelectItem key={m} value={m.toString()}>
+                                            {new Date(0, m - 1).toLocaleString("id-ID", { month: "long" })}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="space-y-1.5">
+                            <label htmlFor="rad-print-year" className="text-xs font-semibold text-slate-700">Tahun</label>
+                            <Select
+                                value={radPrintYear.toString()}
+                                onValueChange={(val) => setRadPrintYear(parseInt(val, 10))}
+                            >
+                                <SelectTrigger id="rad-print-year" className="h-10 border-slate-200 bg-white">
+                                    <SelectValue placeholder="Tahun" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {years.map((y) => (
+                                        <SelectItem key={y} value={y.toString()}>
+                                            {y}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
+
+                    <DialogFooter className="gap-2 sm:gap-3">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setIsRadPrintOpen(false)}
+                            disabled={isRadPrinting}
+                            className="border-slate-200"
+                        >
+                            Batal
+                        </Button>
+                        <Button
+                            type="button"
+                            onClick={handlePrintRadiologi}
+                            disabled={isRadPrinting}
+                            className="bg-sky-600 hover:bg-sky-700 text-white gap-2"
+                        >
+                            {isRadPrinting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />}
+                            Buka Laporan PDF
+                        </Button>
+                    </DialogFooter>
                 </DialogContent>
             </Dialog>
         </div>

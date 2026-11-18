@@ -32,6 +32,106 @@ const formatNumber = (value) => {
     }).format(value);
 };
 
+// Default pejabat penandatangan jika pengaturan belum tersimpan
+const DEFAULT_SETTINGS = {
+    karumkit_nama: "drg. WAHYU ARI PRANANTO, M.A.R.S.",
+    karumkit_pangkat: "AJUN KOMISARIS BESAR POLISI",
+    karumkit_nip: "NRP 76030927",
+    bendahara_nama: "SUNARTI, S. Kep., Ns",
+    bendahara_pangkat: "PENDA",
+    bendahara_nip: "NIP 197801202014122001",
+};
+
+// Render kop instansi + judul laporan pada bagian atas halaman
+const drawReportHeader = (pdf, title, periodeBulan, periodeTahun, subLabel = null) => {
+    pdf.setFontSize(10);
+    pdf.setFont("helvetica", "bold");
+    pdf.text("POLRI DAERAH JAWA TIMUR", pdf.internal.pageSize.width / 4, 15, { align: "center" });
+    pdf.text("BIDANG KEDOKTERAN DAN KESEHATAN", pdf.internal.pageSize.width / 4, 20, { align: "center" });
+    pdf.text("RUMAH SAKIT BHAYANGKARA TK. III NGANJUK", pdf.internal.pageSize.width / 4, 25, { align: "center" });
+    const textWidth = pdf.getTextWidth("RUMAH SAKIT BHAYANGKARA TK. III NGANJUK");
+    pdf.setLineWidth(0.2);
+    pdf.line(pdf.internal.pageSize.width / 4 - textWidth / 2, 26, pdf.internal.pageSize.width / 4 + textWidth / 2, 26);
+
+    pdf.setFontSize(10);
+    pdf.text(title, pdf.internal.pageSize.width / 2, 38, { align: "center" });
+    pdf.text(`BULAN ${periodeBulan} ${periodeTahun}`, pdf.internal.pageSize.width / 2, 44, { align: "center" });
+    pdf.text("RUMAH SAKIT BHAYANGKARA TK. III NGANJUK", pdf.internal.pageSize.width / 2, 50, { align: "center" });
+
+    if (subLabel) {
+        pdf.setFontSize(10);
+        pdf.setFont("helvetica", "bold");
+        pdf.text(subLabel, pdf.internal.pageSize.width / 2, 56, { align: "center" });
+    }
+};
+
+// Kunci lebar kolom dan kecilkan font sel jika teks melebihi ruang agar tetap 1 baris
+const autoFitCellToColumn = (pdf, data, columnStyles) => {
+    const colKey = data.column.dataKey;
+    const colCfg = columnStyles[colKey];
+    if (colCfg && colCfg.cellWidth && data.cell.colSpan === 1) {
+        data.cell.styles.cellWidth = colCfg.cellWidth;
+        const padObj = data.cell.styles.cellPadding;
+        const hPad = typeof padObj === "number"
+            ? padObj * 2
+            : ((padObj?.left ?? 1.5) + (padObj?.right ?? 1.5));
+        const availWidth = colCfg.cellWidth - hPad - 0.5;
+        const rawLines = Array.isArray(data.cell.text) ? data.cell.text : [String(data.cell.text || "")];
+        pdf.setFont("helvetica", data.cell.styles.fontStyle || "normal");
+        pdf.setFontSize(data.cell.styles.fontSize || 10);
+        let maxLineWidth = 0;
+        for (const line of rawLines) {
+            const w = pdf.getTextWidth(line);
+            if (w > maxLineWidth) maxLineWidth = w;
+        }
+        if (maxLineWidth > availWidth && maxLineWidth > 0) {
+            const scaled = Math.max(6.5, Math.floor(((data.cell.styles.fontSize || 10) * (availWidth / maxLineWidth)) * 10) / 10);
+            data.cell.styles.fontSize = scaled;
+        }
+    }
+};
+
+// Render blok tanda tangan Karumkit & Bendahara di bawah tabel
+const drawSignatureBlock = (pdf, settings) => {
+    const finalY = pdf.lastAutoTable.finalY + 6;
+    const pageHeight = pdf.internal.pageSize.height;
+    const pageWidth = pdf.internal.pageSize.width;
+
+    let currentY = finalY;
+    if (currentY + 45 > pageHeight) {
+        pdf.addPage();
+        currentY = 20;
+    }
+
+    pdf.setFontSize(10);
+    pdf.setFont("helvetica", "normal");
+
+    pdf.text("MENGETAHUI", 40, currentY, { align: "center" });
+    pdf.setFont("helvetica", "bold");
+    pdf.text("KEPALA RUMAH SAKIT BHAYANGKARA TK. III NGANJUK", 40, currentY + 5, { align: "center", maxWidth: 65 });
+
+    pdf.setLineWidth(0.2);
+    pdf.line(10, currentY + 40, 70, currentY + 40);
+    pdf.text(settings.karumkit_nama, 40, currentY + 39, { align: "center" });
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(10);
+    const karumkitNRP = (settings.karumkit_nip || "").replace(/NRP\s+/i, '');
+    pdf.text(`${settings.karumkit_pangkat} NRP ${karumkitNRP}`, 40, currentY + 45, { align: "center" });
+
+    pdf.setFontSize(10);
+    const today = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase();
+    pdf.text(`NGANJUK, ${today}`, pageWidth - 40, currentY, { align: "center" });
+    pdf.setFont("helvetica", "bold");
+    pdf.text("BENDAHARA PENGELUARAN", pageWidth - 40, currentY + 5, { align: "center" });
+
+    pdf.line(pageWidth - 70, currentY + 40, pageWidth - 10, currentY + 40);
+    pdf.text(settings.bendahara_nama, pageWidth - 40, currentY + 39, { align: "center" });
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(10);
+    const bendaharaNIP = (settings.bendahara_nip || "").replace(/NIP\s+/i, '');
+    pdf.text(`${settings.bendahara_pangkat} NIP ${bendaharaNIP}`, pageWidth - 40, currentY + 45, { align: "center" });
+};
+
 
 /**
  * Generate PDF report using autoTable for proper page breaks
@@ -68,14 +168,7 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
             throw new Error("Tidak ada data gaji untuk periode ini");
         }
 
-        const settings = result.settings || {
-            karumkit_nama: "drg. WAHYU ARI PRANANTO, M.A.R.S.",
-            karumkit_pangkat: "AJUN KOMISARIS BESAR POLISI",
-            karumkit_nip: "NRP 76030927",
-            bendahara_nama: "SUNARTI, S. Kep., Ns",
-            bendahara_pangkat: "PENDA",
-            bendahara_nip: "NIP 197801202014122001"
-        };
+        const settings = result.settings || DEFAULT_SETTINGS;
 
         const periodeBulan = formatBulanIndo(result.summary.periode.bulan);
         const periodeTahun = result.summary.periode.tahun;
@@ -94,25 +187,13 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
 
         // Helper for text alignment and styling
         const addPageHeader = (pdf, contractSubLabel = null) => {
-            pdf.setFontSize(10);
-            pdf.setFont("helvetica", "bold");
-            pdf.text("POLRI DAERAH JAWA TIMUR", pdf.internal.pageSize.width / 4, 15, { align: "center" });
-            pdf.text("BIDANG KEDOKTERAN DAN KESEHATAN", pdf.internal.pageSize.width / 4, 20, { align: "center" });
-            pdf.text("RUMAH SAKIT BHAYANGKARA TK. III NGANJUK", pdf.internal.pageSize.width / 4, 25, { align: "center" });
-            const textWidth = pdf.getTextWidth("RUMAH SAKIT BHAYANGKARA TK. III NGANJUK");
-            pdf.setLineWidth(0.2);
-            pdf.line(pdf.internal.pageSize.width / 4 - textWidth / 2, 26, pdf.internal.pageSize.width / 4 + textWidth / 2, 26);
-
-            pdf.setFontSize(10);
-            pdf.text(jenisLabel, pdf.internal.pageSize.width / 2, 38, { align: "center" });
-            pdf.text(`BULAN ${periodeBulan} ${periodeTahun}`, pdf.internal.pageSize.width / 2, 44, { align: "center" });
-            pdf.text("RUMAH SAKIT BHAYANGKARA TK. III NGANJUK", pdf.internal.pageSize.width / 2, 50, { align: "center" });
-
-            if (contractSubLabel) {
-                pdf.setFontSize(10);
-                pdf.setFont("helvetica", "bold");
-                pdf.text(`TMT KONTRAK: ${contractSubLabel}`, pdf.internal.pageSize.width / 2, 56, { align: "center" });
-            }
+            drawReportHeader(
+                pdf,
+                jenisLabel,
+                periodeBulan,
+                periodeTahun,
+                contractSubLabel ? `TMT KONTRAK: ${contractSubLabel}` : null
+            );
         };
 
 
@@ -373,28 +454,7 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
                 columnStyles: columnStyles,
                 tableWidth: 277,
                 didParseCell: (data) => {
-                    const colKey = data.column.dataKey;
-                    const colCfg = columnStyles[colKey];
-                    if (colCfg && colCfg.cellWidth && data.cell.colSpan === 1) {
-                        data.cell.styles.cellWidth = colCfg.cellWidth;
-                        const padObj = data.cell.styles.cellPadding;
-                        const hPad = typeof padObj === "number"
-                            ? padObj * 2
-                            : ((padObj?.left ?? 1.5) + (padObj?.right ?? 1.5));
-                        const availWidth = colCfg.cellWidth - hPad - 0.5;
-                        const rawLines = Array.isArray(data.cell.text) ? data.cell.text : [String(data.cell.text || "")];
-                        pdf.setFont("helvetica", data.cell.styles.fontStyle || "normal");
-                        pdf.setFontSize(data.cell.styles.fontSize || 10);
-                        let maxLineWidth = 0;
-                        for (const line of rawLines) {
-                            const w = pdf.getTextWidth(line);
-                            if (w > maxLineWidth) maxLineWidth = w;
-                        }
-                        if (maxLineWidth > availWidth && maxLineWidth > 0) {
-                            const scaled = Math.max(6.5, Math.floor(((data.cell.styles.fontSize || 10) * (availWidth / maxLineWidth)) * 10) / 10);
-                            data.cell.styles.fontSize = scaled;
-                        }
-                    }
+                    autoFitCellToColumn(pdf, data, columnStyles);
                 },
                 willDrawCell: (data) => {
                     if (data.section === "foot") {
@@ -613,43 +673,7 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
             });
 
             // Add Footer signatures for this group after table
-            const finalY = pdf.lastAutoTable.finalY + 6;
-            const pageHeight = pdf.internal.pageSize.height;
-            const pageWidth = pdf.internal.pageSize.width;
-
-            let currentY = finalY;
-            if (currentY + 45 > pageHeight) {
-                pdf.addPage();
-                currentY = 20;
-            }
-
-            pdf.setFontSize(10);
-            pdf.setFont("helvetica", "normal");
-            
-            pdf.text("MENGETAHUI", 40, currentY, { align: "center" });
-            pdf.setFont("helvetica", "bold");
-            pdf.text("KEPALA RUMAH SAKIT BHAYANGKARA TK. III NGANJUK", 40, currentY + 5, { align: "center", maxWidth: 65 });
-            
-            pdf.setLineWidth(0.2);
-            pdf.line(10, currentY + 40, 70, currentY + 40);
-            pdf.text(settings.karumkit_nama, 40, currentY + 39, { align: "center" });
-            pdf.setFont("helvetica", "normal");
-            pdf.setFontSize(10);
-            const karumkitNRP = settings.karumkit_nip.replace(/NRP\s+/i, '');
-            pdf.text(`${settings.karumkit_pangkat} NRP ${karumkitNRP}`, 40, currentY + 45, { align: "center" });
-
-            pdf.setFontSize(10);
-            const today = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase();
-            pdf.text(`NGANJUK, ${today}`, pageWidth - 40, currentY, { align: "center" });
-            pdf.setFont("helvetica", "bold");
-            pdf.text("BENDAHARA PENGELUARAN", pageWidth - 40, currentY + 5, { align: "center" });
-            
-            pdf.line(pageWidth - 70, currentY + 40, pageWidth - 10, currentY + 40);
-            pdf.text(settings.bendahara_nama, pageWidth - 40, currentY + 39, { align: "center" });
-            pdf.setFont("helvetica", "normal");
-            pdf.setFontSize(10);
-            const bendaharaNIP = settings.bendahara_nip.replace(/NIP\s+/i, '');
-            pdf.text(`${settings.bendahara_pangkat} NIP ${bendaharaNIP}`, pageWidth - 40, currentY + 45, { align: "center" });
+            drawSignatureBlock(pdf, settings);
         }
 
         // Preview PDF in new tab
@@ -659,6 +683,153 @@ export const printGajiReport = async (bulan, tahun, jenis = "Gaji", departemen =
 
     } catch (error) {
         console.error("Error generating PDF with autoTable:", error);
+        throw error;
+    }
+};
+
+/**
+ * Generate PDF rekap tunjangan khusus unit Radiologi
+ * @param {number} bulan - Month number (1-12)
+ * @param {number} tahun - Year
+ */
+export const printTunjanganRadiologiReport = async (bulan, tahun) => {
+    try {
+        const { jsPDF } = await import("jspdf");
+        const { default: autoTable } = await import("jspdf-autotable");
+
+        const response = await fetch("/api/gaji-pegawai/tunjangan-radiologi");
+        const result = await response.json();
+
+        if (result.status !== "success") {
+            throw new Error(result.message || "Gagal mengambil data tunjangan radiologi");
+        }
+
+        if (!result.data || result.data.length === 0) {
+            throw new Error("Tidak ada data pegawai unit Radiologi");
+        }
+
+        const settings = result.settings || DEFAULT_SETTINGS;
+        const periodeBulan = formatBulanIndo(parseInt(bulan, 10));
+
+        const pdf = new jsPDF({
+            orientation: "l",
+            unit: "mm",
+            format: "a4",
+            compress: true
+        });
+
+        pdf.setFont("helvetica", "normal");
+        drawReportHeader(pdf, "TUNJANGAN KHUSUS UNIT RADIOLOGI", periodeBulan, tahun);
+
+        const columns = [
+            { header: "NO.", dataKey: "no" },
+            { header: "NAMA", dataKey: "nama" },
+            { header: "NIK", dataKey: "nik" },
+            { header: "JABATAN", dataKey: "jabatan" },
+            { header: "TUNJANGAN KHUSUS", dataKey: "tunjangan" },
+            { header: "1", dataKey: "ttd1" },
+            { header: "2", dataKey: "ttd2" }
+        ];
+
+        const head = [
+            [
+                { content: "NO.", rowSpan: 2 },
+                { content: "NAMA", rowSpan: 2 },
+                { content: "NIK", rowSpan: 2 },
+                { content: "JABATAN", rowSpan: 2 },
+                { content: "TUNJANGAN KHUSUS", rowSpan: 2 },
+                { content: "TANDA TANGAN", colSpan: 2, styles: { halign: "center" } }
+            ],
+            [
+                { content: "1", styles: { halign: "center" } },
+                { content: "2", styles: { halign: "center" } }
+            ]
+        ];
+
+        const columnStyles = {
+            no: { halign: "center", cellWidth: 12 },
+            nama: { cellWidth: 75 },
+            nik: { halign: "center", cellWidth: 32 },
+            jabatan: { cellWidth: 52 },
+            tunjangan: { halign: "right", cellWidth: 46 },
+            ttd1: { halign: "left", cellWidth: 30 },
+            ttd2: { halign: "left", cellWidth: 30 }
+        };
+
+        let totalTunjangan = 0;
+        const rows = result.data.map((item, index) => {
+            const nominal = parseFloat(item.tunjangan || 0);
+            totalTunjangan += nominal;
+            const isOdd = (index + 1) % 2 !== 0;
+
+            return {
+                no: index + 1,
+                nama: item.nama || "-",
+                nik: item.nik || "-",
+                jabatan: item.jabatan || "-",
+                tunjangan: `Rp ${formatNumber(nominal)}`,
+                ttd1: isOdd ? `${index + 1}. ............` : "",
+                ttd2: !isOdd ? `${index + 1}. ............` : ""
+            };
+        });
+
+        autoTable(pdf, {
+            startY: 58,
+            head: head,
+            columns: columns,
+            body: rows,
+            theme: "grid",
+            headStyles: {
+                fillColor: [245, 245, 245],
+                textColor: [0, 0, 0],
+                fontStyle: "bold",
+                halign: "center",
+                valign: "middle",
+                lineWidth: 0.1,
+                lineColor: [0, 0, 0],
+                fontSize: 10,
+                cellPadding: { top: 2, bottom: 2, left: 1, right: 1 }
+            },
+            bodyStyles: {
+                textColor: [0, 0, 0],
+                lineWidth: 0.1,
+                lineColor: [0, 0, 0],
+                fontSize: 10,
+                valign: "middle",
+                cellPadding: 1.5,
+                minCellHeight: 10
+            },
+            columnStyles: columnStyles,
+            tableWidth: 277,
+            didParseCell: (data) => {
+                autoFitCellToColumn(pdf, data, columnStyles);
+            },
+            showFoot: "lastPage",
+            foot: [[
+                { content: "TOTAL", colSpan: 4, styles: { halign: "left", fontStyle: "bold", fontSize: 10, cellPadding: { left: 4, top: 2, bottom: 2 } } },
+                { content: `Rp ${formatNumber(totalTunjangan)}`, styles: { halign: "right", fontStyle: "bold", fontSize: 10 } },
+                { content: "", colSpan: 2 }
+            ]],
+            footStyles: {
+                fillColor: [255, 255, 255],
+                textColor: [0, 0, 0],
+                lineWidth: 0.1,
+                lineColor: [0, 0, 0],
+                fontSize: 10,
+                fontStyle: "bold",
+                valign: "middle",
+                cellPadding: { top: 2, bottom: 2, left: 1, right: 2 }
+            },
+            margin: { top: 20, bottom: 52, left: 10, right: 10 },
+            pageBreak: "auto",
+            rowPageBreak: "avoid"
+        });
+
+        drawSignatureBlock(pdf, settings);
+
+        window.open(pdf.output("bloburl"), "_blank");
+    } catch (error) {
+        console.error("Error generating Tunjangan Radiologi PDF:", error);
         throw error;
     }
 };
