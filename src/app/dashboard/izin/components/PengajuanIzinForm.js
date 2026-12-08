@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/DatePicker";
 import {
@@ -9,7 +8,6 @@ import {
 	SelectContent,
 	SelectGroup,
 	SelectItem,
-	SelectLabel,
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
@@ -19,19 +17,22 @@ import { Send, Info } from "lucide-react";
 import { toast } from "sonner";
 import moment from "moment";
 
-const fadeIn = {
-	initial: { opacity: 0, y: 20 },
-	animate: { opacity: 1, y: 0 },
-	transition: { duration: 0.5 },
-};
+const panelClass =
+	"rounded-xl border border-slate-200 bg-white shadow-sm";
+const sectionTitleClass =
+	"border-b border-slate-200 px-4 py-3 font-figtree text-sm font-bold text-slate-900";
+const labelClass =
+	"flex items-center gap-0.5 font-figtree text-xs font-semibold tracking-wide text-slate-700";
+const requiredMark = (
+	<span className="text-red-600" aria-hidden="true">
+		*
+	</span>
+);
 
-const staggerContainer = {
-	animate: {
-		transition: {
-			staggerChildren: 0.1,
-		},
-	},
-};
+const ErrorText = ({ children }) =>
+	children ? (
+		<p className="text-xs font-medium text-red-600">{children}</p>
+	) : null;
 
 export default function PengajuanIzinForm() {
 	const [isSubmitting, setIsSubmitting] = useState(false);
@@ -169,141 +170,135 @@ export default function PengajuanIzinForm() {
 	return (
 		<form
 			onSubmit={handleSubmit}
-			className="space-y-6 max-[779px]:space-y-5 max-[767px]:pb-[calc(11rem+env(safe-area-inset-bottom))]"
+			className="space-y-6 max-[767px]:pb-[calc(11rem+env(safe-area-inset-bottom))]"
 		>
-			<motion.div
-				variants={staggerContainer}
-				className="space-y-5 min-[780px]:grid min-[780px]:grid-cols-2 min-[780px]:gap-6 min-[780px]:space-y-0"
-			>
+			<div className="grid gap-5 min-[780px]:grid-cols-2 min-[780px]:gap-6">
 				<section
 					aria-labelledby="periode-title"
-					className="overflow-hidden rounded-2xl bg-white min-[780px]:contents"
+					className={`${panelClass} min-[780px]:col-span-2`}
 				>
-					<h2
-						id="periode-title"
-						className="border-b border-[#c6c6c8]/30 px-4 py-3 text-[13px] font-semibold uppercase tracking-wide text-[#6e6e73] min-[780px]:hidden"
-					>
+					<h2 id="periode-title" className={sectionTitleClass}>
 						Periode Izin
 					</h2>
-					<div className="space-y-2 p-4 animate-in fade-in slide-in-from-bottom-4 duration-500 min-[780px]:p-0">
-						<label className="flex items-center gap-1 text-sm font-medium text-[#1c1c1e] min-[780px]:text-gray-700">
-							<span className="text-red-500">*</span>
-							Tanggal Awal
-						</label>
-						<DatePicker
-							value={date.tanggal_awal}
-							onChange={(value) => handleDateChange(value, "tanggal_awal")}
-							placeholder="Pilih tanggal awal"
-							error={errors.tanggal_awal}
-						/>
-					</div>
-					<div className="space-y-2 border-t border-[#c6c6c8]/30 p-4 animate-in fade-in slide-in-from-bottom-4 duration-500 min-[780px]:border-0 min-[780px]:p-0">
-						<label className="flex items-center gap-1 text-sm font-medium text-[#1c1c1e] min-[780px]:text-gray-700">
-							<span className="text-red-500">*</span>
-							Tanggal Akhir
-						</label>
-						<DatePicker
-							value={date.tanggal_akhir}
-							onChange={(value) => handleDateChange(value, "tanggal_akhir")}
-							placeholder="Pilih tanggal akhir"
-							error={errors.tanggal_akhir}
-						/>
-					</div>
-				</section>
-
-				<section
-					aria-labelledby="detail-title"
-					className="overflow-hidden rounded-2xl bg-white min-[780px]:contents"
-				>
-					<h2
-						id="detail-title"
-						className="border-b border-[#c6c6c8]/30 px-4 py-3 text-[13px] font-semibold uppercase tracking-wide text-[#6e6e73] min-[780px]:hidden"
-					>
-						Detail Izin
-					</h2>
-					<div className="space-y-2 p-4 animate-in fade-in slide-in-from-bottom-4 duration-500 min-[780px]:p-0">
-						<label className="flex items-center gap-1 text-sm font-medium text-[#1c1c1e] min-[780px]:text-gray-700">
-							<span className="text-red-500">*</span>
-							Urgensi
-						</label>
-						<Select value={form.urgensi} onValueChange={handleUrgensiChange}>
-							<SelectTrigger
-								className={`min-h-11 w-full bg-[#f2f2f7] text-base min-[780px]:min-h-9 min-[780px]:bg-transparent min-[780px]:text-sm ${
-									errors.urgensi
-										? "border-red-500 focus:border-red-500 focus:ring-red-500"
+					<div className="grid gap-4 p-4 min-[780px]:grid-cols-2">
+						<div className="space-y-2">
+							<label className={labelClass}>
+								{requiredMark}
+								Tanggal Awal
+							</label>
+							<DatePicker
+								value={date.tanggal_awal}
+								onChange={(value) => handleDateChange(value, "tanggal_awal")}
+								placeholder="Pilih tanggal awal"
+								className={`h-11 min-[780px]:h-10 ${
+									errors.tanggal_awal
+										? "border-red-500 hover:border-red-500 focus:ring-red-200"
 										: ""
 								}`}
-							>
-								<SelectValue placeholder="Pilih urgensi" />
-							</SelectTrigger>
-							<SelectContent>
-								<SelectGroup>
-									<SelectItem value="none">Pilih Urgensi</SelectItem>
-									<SelectItem value="Dinas Dalam Kota">
-										Dinas Dalam Kota
-									</SelectItem>
-									<SelectItem value="Dinas Luar Kota">
-										Dinas Luar Kota
-									</SelectItem>
-									<SelectItem value="Lain-lain">Lain-lain</SelectItem>
-								</SelectGroup>
-							</SelectContent>
-						</Select>
-						{errors.urgensi && (
-							<p className="mt-1 text-sm text-red-500">{errors.urgensi}</p>
-						)}
-						{form.urgensi === "Dinas Dalam Kota" && (
-							<div className="mt-2 p-3 bg-blue-50 border border-blue-200 rounded-lg flex items-start gap-2 animate-in fade-in slide-in-from-top-2 duration-300 max-[779px]:rounded-xl max-[779px]:border-blue-100 max-[779px]:bg-blue-50/80">
-								<Info className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5 max-[779px]:text-[#007aff]" />
-								<p className="text-sm text-blue-800 max-[779px]:leading-relaxed max-[779px]:text-blue-900">
-									<strong>Informasi:</strong> Dinas dalam kota yang waktunya
-									lebih dari 8 jam tidak wajib presensi.
-								</p>
-							</div>
-						)}
+							/>
+							<ErrorText>{errors.tanggal_awal}</ErrorText>
+						</div>
+						<div className="space-y-2">
+							<label className={labelClass}>
+								{requiredMark}
+								Tanggal Akhir
+							</label>
+							<DatePicker
+								value={date.tanggal_akhir}
+								onChange={(value) => handleDateChange(value, "tanggal_akhir")}
+								placeholder="Pilih tanggal akhir"
+								className={`h-11 min-[780px]:h-10 ${
+									errors.tanggal_akhir
+										? "border-red-500 hover:border-red-500 focus:ring-red-200"
+										: ""
+								}`}
+							/>
+							<ErrorText>{errors.tanggal_akhir}</ErrorText>
+						</div>
 					</div>
-
-					<motion.div
-						variants={fadeIn}
-						className="space-y-2 border-t border-[#c6c6c8]/30 p-4 min-[780px]:col-span-2 min-[780px]:border-0 min-[780px]:p-0"
-					>
-						<label className="flex items-center gap-1 text-sm font-medium text-[#1c1c1e] min-[780px]:text-gray-700">
-							<span className="text-red-500">*</span>
-							Kepentingan
-						</label>
-						<Textarea
-							name="kepentingan"
-							value={form.kepentingan}
-							onChange={handleChange}
-							required
-							placeholder="Jelaskan kepentingan izin..."
-							className={`max-[779px]:min-h-28 max-[779px]:bg-[#f2f2f7] max-[779px]:text-base ${
-								errors.kepentingan
-									? "border-red-500 focus:border-red-500 focus:ring-red-500"
-									: ""
-							}`}
-						/>
-						{errors.kepentingan && (
-							<p className="mt-1 text-sm text-red-500">
-								{errors.kepentingan}
-							</p>
-						)}
-					</motion.div>
 				</section>
 
-				<section
-					aria-labelledby="handover-title"
-					className="overflow-hidden rounded-2xl bg-white min-[780px]:contents"
-				>
-					<h2
-						id="handover-title"
-						className="border-b border-[#c6c6c8]/30 px-4 py-3 text-[13px] font-semibold uppercase tracking-wide text-[#6e6e73] min-[780px]:hidden"
-					>
+				<section aria-labelledby="detail-title" className={panelClass}>
+					<h2 id="detail-title" className={sectionTitleClass}>
+						Detail Izin
+					</h2>
+					<div className="space-y-4 p-4">
+						<div className="space-y-2">
+							<label htmlFor="urgensi" className={labelClass}>
+								{requiredMark}
+								Urgensi
+							</label>
+							<Select value={form.urgensi} onValueChange={handleUrgensiChange}>
+								<SelectTrigger
+									id="urgensi"
+									aria-invalid={Boolean(errors.urgensi)}
+									className={`min-h-11 w-full bg-white min-[780px]:min-h-10 ${
+										errors.urgensi
+											? "border-red-500 focus-visible:ring-red-200"
+											: ""
+									}`}
+								>
+									<SelectValue placeholder="Pilih urgensi" />
+								</SelectTrigger>
+								<SelectContent>
+									<SelectGroup>
+										<SelectItem value="none">Pilih Urgensi</SelectItem>
+										<SelectItem value="Dinas Dalam Kota">
+											Dinas Dalam Kota
+										</SelectItem>
+										<SelectItem value="Dinas Luar Kota">
+											Dinas Luar Kota
+										</SelectItem>
+										<SelectItem value="Lain-lain">Lain-lain</SelectItem>
+									</SelectGroup>
+								</SelectContent>
+							</Select>
+							<ErrorText>{errors.urgensi}</ErrorText>
+							{form.urgensi === "Dinas Dalam Kota" && (
+								<div className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3">
+									<Info
+										className="mt-0.5 size-4 shrink-0 text-sky-600"
+										aria-hidden="true"
+									/>
+									<p className="text-sm text-slate-700">
+										<strong>Informasi:</strong> Dinas dalam kota yang waktunya
+										lebih dari 8 jam tidak wajib presensi.
+									</p>
+								</div>
+							)}
+						</div>
+
+						<div className="space-y-2">
+							<label htmlFor="kepentingan" className={labelClass}>
+								{requiredMark}
+								Kepentingan
+							</label>
+							<Textarea
+								id="kepentingan"
+								name="kepentingan"
+								value={form.kepentingan}
+								onChange={handleChange}
+								required
+								aria-invalid={Boolean(errors.kepentingan)}
+								placeholder="Jelaskan kepentingan izin..."
+								className={`min-h-28 bg-white ${
+									errors.kepentingan
+										? "border-red-500 focus-visible:ring-red-200"
+										: ""
+								}`}
+							/>
+							<ErrorText>{errors.kepentingan}</ErrorText>
+						</div>
+					</div>
+				</section>
+
+				<section aria-labelledby="handover-title" className={panelClass}>
+					<h2 id="handover-title" className={sectionTitleClass}>
 						Serah Terima
 					</h2>
-					<div className="space-y-2 p-4 animate-in fade-in slide-in-from-bottom-4 duration-500 min-[780px]:p-0">
-						<label className="flex items-center gap-1 text-sm font-medium text-[#1c1c1e] min-[780px]:text-gray-700">
-							<span className="text-red-500">*</span>
+					<div className="space-y-2 p-4">
+						<label className={labelClass}>
+							{requiredMark}
 							Penanggung Jawab
 						</label>
 						<PegawaiCombobox
@@ -313,30 +308,30 @@ export default function PengajuanIzinForm() {
 						/>
 					</div>
 				</section>
-			</motion.div>
+			</div>
 
-			<motion.div
-				variants={fadeIn}
-				className="flex justify-end pt-6 max-[767px]:fixed max-[767px]:inset-x-0 max-[767px]:bottom-[calc(5.5rem+env(safe-area-inset-bottom))] max-[767px]:z-50 max-[767px]:border-t max-[767px]:border-black/5 max-[767px]:bg-[#f2f2f7]/95 max-[767px]:px-4 max-[767px]:pb-4 max-[767px]:pt-3 max-[767px]:backdrop-blur-xl"
-			>
+			<div className="flex justify-end pt-2 max-[767px]:fixed max-[767px]:inset-x-0 max-[767px]:bottom-[calc(5.5rem+env(safe-area-inset-bottom))] max-[767px]:z-50 max-[767px]:border-t max-[767px]:border-slate-200 max-[767px]:bg-white max-[767px]:px-4 max-[767px]:pb-4 max-[767px]:pt-3">
 				<Button
 					type="submit"
-					className="w-full md:w-auto px-8 py-2 text-base font-semibold bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-lg transition-all duration-300 transform hover:scale-105 flex items-center justify-center gap-2 max-[767px]:min-h-12 max-[767px]:rounded-xl max-[767px]:bg-[#007aff] max-[767px]:bg-none max-[767px]:transition-opacity max-[767px]:active:opacity-70 max-[767px]:hover:scale-100 max-[767px]:hover:bg-[#007aff]"
+					className="min-h-11 w-full gap-2 rounded-lg bg-sky-600 px-8 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-sky-700 focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:opacity-60 md:w-auto max-[767px]:min-h-12"
 					disabled={isSubmitting}
 				>
 					{isSubmitting ? (
 						<>
-							<div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+							<span
+								className="size-5 animate-spin rounded-full border-2 border-white border-t-transparent"
+								aria-hidden="true"
+							/>
 							<span>Menyimpan...</span>
 						</>
 					) : (
 						<>
-							<Send className="w-5 h-5" />
+							<Send className="size-4" aria-hidden="true" />
 							<span>Ajukan Izin</span>
 						</>
 					)}
 				</Button>
-			</motion.div>
+			</div>
 		</form>
 	);
 }

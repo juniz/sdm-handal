@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { motion } from "framer-motion";
 import {
 	Table,
 	TableBody,
@@ -13,7 +12,6 @@ import {
 import { Button } from "@/components/ui/button";
 import {
 	FileText,
-	Clock,
 	X,
 	ChevronLeft,
 	ChevronRight,
@@ -25,6 +23,14 @@ import { id } from "date-fns/locale";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DatePicker } from "@/components/DatePicker";
+import {
+	Select,
+	SelectContent,
+	SelectGroup,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -46,19 +52,8 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 
-const fadeIn = {
-	initial: { opacity: 0, y: 20 },
-	animate: { opacity: 1, y: 0 },
-	transition: { duration: 0.5 },
-};
-
-const staggerContainer = {
-	animate: {
-		transition: {
-			staggerChildren: 0.1,
-		},
-	},
-};
+const tableHeadClass =
+	"h-11 px-3 font-figtree text-xs font-semibold uppercase tracking-wide text-slate-500";
 
 const formatDateSafe = (dateString, formatStr = "dd MMM yyyy") => {
 	if (!dateString) return "-";
@@ -109,8 +104,9 @@ const Pagination = ({ currentPage, totalPages, onPageChange }) => {
 					size="icon"
 					onClick={() => onPageChange(currentPage - 1)}
 					disabled={currentPage === 1}
+					aria-label="Halaman sebelumnya"
 				>
-					<ChevronLeft className="h-4 w-4" />
+					<ChevronLeft className="h-4 w-4" aria-hidden="true" />
 				</Button>
 
 				{startPage > 1 && (
@@ -119,6 +115,7 @@ const Pagination = ({ currentPage, totalPages, onPageChange }) => {
 							variant={currentPage === 1 ? "default" : "outline"}
 							size="icon"
 							onClick={() => onPageChange(1)}
+							aria-label="Halaman 1"
 						>
 							1
 						</Button>
@@ -132,6 +129,8 @@ const Pagination = ({ currentPage, totalPages, onPageChange }) => {
 						variant={currentPage === page ? "default" : "outline"}
 						size="icon"
 						onClick={() => onPageChange(page)}
+						aria-label={`Halaman ${page}`}
+						aria-current={currentPage === page ? "page" : undefined}
 					>
 						{page}
 					</Button>
@@ -144,6 +143,7 @@ const Pagination = ({ currentPage, totalPages, onPageChange }) => {
 							variant={currentPage === totalPages ? "default" : "outline"}
 							size="icon"
 							onClick={() => onPageChange(totalPages)}
+							aria-label={`Halaman ${totalPages}`}
 						>
 							{totalPages}
 						</Button>
@@ -155,8 +155,9 @@ const Pagination = ({ currentPage, totalPages, onPageChange }) => {
 					size="icon"
 					onClick={() => onPageChange(currentPage + 1)}
 					disabled={currentPage === totalPages}
+					aria-label="Halaman berikutnya"
 				>
-					<ChevronRight className="h-4 w-4" />
+					<ChevronRight className="h-4 w-4" aria-hidden="true" />
 				</Button>
 			</div>
 		</div>
@@ -166,30 +167,30 @@ const Pagination = ({ currentPage, totalPages, onPageChange }) => {
 const MobilePagination = ({ currentPage, totalPages, onPageChange }) => (
 	<nav
 		aria-label="Navigasi halaman izin"
-		className="flex w-full items-center justify-between rounded-2xl bg-white p-2 min-[780px]:hidden"
+		className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white p-2 shadow-sm min-[780px]:hidden"
 	>
 		<Button
 			variant="ghost"
 			size="icon"
-			className="min-h-11 min-w-11 rounded-xl text-[#007aff]"
+			className="min-h-11 min-w-11 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900"
 			onClick={() => onPageChange(currentPage - 1)}
 			disabled={currentPage === 1}
 			aria-label="Halaman sebelumnya"
 		>
-			<ChevronLeft className="size-5" />
+			<ChevronLeft className="size-5" aria-hidden="true" />
 		</Button>
-		<span className="text-[13px] font-medium text-[#6e6e73]">
+		<span className="text-sm font-medium text-slate-600">
 			Halaman {currentPage} dari {totalPages}
 		</span>
 		<Button
 			variant="ghost"
 			size="icon"
-			className="min-h-11 min-w-11 rounded-xl text-[#007aff]"
+			className="min-h-11 min-w-11 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900"
 			onClick={() => onPageChange(currentPage + 1)}
 			disabled={currentPage === totalPages}
 			aria-label="Halaman berikutnya"
 		>
-			<ChevronRight className="size-5" />
+			<ChevronRight className="size-5" aria-hidden="true" />
 		</Button>
 	</nav>
 );
@@ -200,7 +201,7 @@ const getStatusBadge = (status) => {
 			return (
 				<Badge
 					variant="outline"
-					className="bg-yellow-50 text-yellow-600 border-yellow-300"
+					className="border-amber-200 bg-amber-50 text-amber-700"
 				>
 					{status}
 				</Badge>
@@ -209,7 +210,7 @@ const getStatusBadge = (status) => {
 			return (
 				<Badge
 					variant="outline"
-					className="bg-green-50 text-green-600 border-green-300"
+					className="border-green-200 bg-green-50 text-green-700"
 				>
 					{status}
 				</Badge>
@@ -218,7 +219,7 @@ const getStatusBadge = (status) => {
 			return (
 				<Badge
 					variant="outline"
-					className="bg-red-50 text-red-600 border-red-300"
+					className="border-red-200 bg-red-50 text-red-700"
 				>
 					{status}
 				</Badge>
@@ -227,7 +228,7 @@ const getStatusBadge = (status) => {
 			return (
 				<Badge
 					variant="outline"
-					className="bg-gray-50 text-gray-600 border-gray-300"
+					className="border-slate-200 bg-slate-100 text-slate-700"
 				>
 					{status}
 				</Badge>
@@ -240,29 +241,29 @@ const MobileIzinRow = ({ item, onOpen }) => (
 		type="button"
 		onClick={(event) => onOpen(item, event.currentTarget)}
 		aria-label={`Buka detail pengajuan ${item.no_pengajuan}`}
-		className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#007aff]"
+		className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-600"
 	>
-		<div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#e5f1ff] text-[#007aff]">
+		<div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
 			<CalendarDays className="size-5" aria-hidden="true" />
 		</div>
 		<div className="min-w-0 flex-1">
-			<p className="truncate font-semibold text-[#1c1c1e]">{item.no_pengajuan}</p>
-			<p className="mt-0.5 text-[13px] text-[#6e6e73]">
+			<p className="truncate font-semibold text-slate-900">{item.no_pengajuan}</p>
+			<p className="mt-0.5 text-[13px] text-slate-600">
 				{formatDateSafe(item.tanggal_awal)} – {formatDateSafe(item.tanggal_akhir)}
 				<span className="ml-2">{item.jumlah} hari</span>
 			</p>
 		</div>
 		<div className="shrink-0">{getStatusBadge(item.status)}</div>
-		<ChevronRight className="size-5 shrink-0 text-[#c7c7cc]" aria-hidden="true" />
+		<ChevronRight className="size-5 shrink-0 text-slate-400" aria-hidden="true" />
 	</button>
 );
 
 const MobileHistorySkeleton = () => (
-	<div className="overflow-hidden rounded-2xl bg-white">
+	<div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
 		{Array.from({ length: 3 }, (_, index) => (
 			<div
 				key={index}
-				className="flex min-h-16 items-center gap-3 px-4 py-3 [&:not(:last-child)]:border-b [&:not(:last-child)]:border-[#c6c6c8]/30"
+				className="flex min-h-16 items-center gap-3 px-4 py-3 [&:not(:last-child)]:border-b [&:not(:last-child)]:border-slate-100"
 			>
 				<Skeleton className="size-10 shrink-0 rounded-xl" />
 				<div className="min-w-0 flex-1 space-y-2">
@@ -288,55 +289,55 @@ const MobileIzinDetailSheet = ({
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent
-				className="!top-auto !right-0 !bottom-0 !left-0 !max-h-[85dvh] !w-full !max-w-none !translate-x-0 !translate-y-0 overflow-y-auto rounded-t-3xl rounded-b-none border-0 bg-[#f2f2f7] px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 min-[780px]:hidden [&>button]:!top-2 [&>button]:!right-2 [&>button]:!size-11 [&>button]:!p-0"
+				className="!top-auto !right-0 !bottom-0 !left-0 !max-h-[85dvh] !w-full !max-w-none !translate-x-0 !translate-y-0 overflow-y-auto rounded-t-2xl rounded-b-none border-0 bg-white px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 min-[780px]:hidden [&>button]:!top-2 [&>button]:!right-2 [&>button]:!size-11 [&>button]:!p-0"
 				onCloseAutoFocus={onCloseAutoFocus}
 			>
-				<div className="mx-auto h-1.5 w-10 rounded-full bg-[#c7c7cc]" aria-hidden="true" />
+				<div className="mx-auto h-1.5 w-10 rounded-full bg-slate-300" aria-hidden="true" />
 				<DialogHeader className="gap-1 text-left">
-					<DialogTitle className="text-xl text-[#1c1c1e]">
+					<DialogTitle className="font-figtree text-xl text-slate-900">
 						Detail pengajuan izin
 					</DialogTitle>
-					<DialogDescription className="text-[#6e6e73]">
+					<DialogDescription className="text-slate-600">
 						Informasi lengkap pengajuan {item.no_pengajuan}.
 					</DialogDescription>
 				</DialogHeader>
 
-				<div className="overflow-hidden rounded-2xl bg-white">
-					<div className="flex items-center justify-between gap-3 border-b border-[#c6c6c8]/30 px-4 py-3">
+				<div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+					<div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
 						<div>
-							<p className="text-xs font-medium text-[#6e6e73]">No. Pengajuan</p>
-							<p className="font-semibold text-[#1c1c1e]">{item.no_pengajuan}</p>
+							<p className="text-xs font-medium text-slate-500">No. Pengajuan</p>
+							<p className="font-semibold text-slate-900">{item.no_pengajuan}</p>
 						</div>
 						{getStatusBadge(item.status)}
 					</div>
-					<dl className="divide-y divide-[#c6c6c8]/30 px-4">
+					<dl className="divide-y divide-slate-100 px-4">
 						<div className="py-3">
-							<dt className="text-xs font-medium text-[#6e6e73]">Tanggal pengajuan</dt>
-							<dd className="mt-1 text-sm text-[#1c1c1e]">{formatDateSafe(item.tanggal)}</dd>
+							<dt className="text-xs font-medium text-slate-500">Tanggal pengajuan</dt>
+							<dd className="mt-1 text-sm text-slate-900">{formatDateSafe(item.tanggal)}</dd>
 						</div>
 						<div className="py-3">
-							<dt className="text-xs font-medium text-[#6e6e73]">Periode izin</dt>
-							<dd className="mt-1 text-sm text-[#1c1c1e]">
+							<dt className="text-xs font-medium text-slate-500">Periode izin</dt>
+							<dd className="mt-1 text-sm text-slate-900">
 								{formatDateSafe(item.tanggal_awal)} – {formatDateSafe(item.tanggal_akhir)}
 							</dd>
 						</div>
 						<div className="py-3">
-							<dt className="text-xs font-medium text-[#6e6e73]">Durasi</dt>
-							<dd className="mt-1 text-sm text-[#1c1c1e]">{item.jumlah} hari</dd>
+							<dt className="text-xs font-medium text-slate-500">Durasi</dt>
+							<dd className="mt-1 text-sm text-slate-900">{item.jumlah} hari</dd>
 						</div>
 						<div className="py-3">
-							<dt className="text-xs font-medium text-[#6e6e73]">Urgensi</dt>
-							<dd className="mt-1 text-sm text-[#1c1c1e]">{item.urgensi || "-"}</dd>
+							<dt className="text-xs font-medium text-slate-500">Urgensi</dt>
+							<dd className="mt-1 text-sm text-slate-900">{item.urgensi || "-"}</dd>
 						</div>
 						<div className="py-3">
-							<dt className="text-xs font-medium text-[#6e6e73]">Kepentingan</dt>
-							<dd className="mt-1 whitespace-pre-wrap text-sm text-[#1c1c1e]">
+							<dt className="text-xs font-medium text-slate-500">Kepentingan</dt>
+							<dd className="mt-1 whitespace-pre-wrap text-sm text-slate-900">
 								{item.kepentingan || "-"}
 							</dd>
 						</div>
 						<div className="py-3">
-							<dt className="text-xs font-medium text-[#6e6e73]">Penanggung jawab</dt>
-							<dd className="mt-1 text-sm text-[#1c1c1e]">
+							<dt className="text-xs font-medium text-slate-500">Penanggung jawab</dt>
+							<dd className="mt-1 text-sm text-slate-900">
 								{item.nama_pj || item.nik_pj || "-"}
 							</dd>
 						</div>
@@ -347,10 +348,10 @@ const MobileIzinDetailSheet = ({
 					{item.status !== "Disetujui" && (
 						<Button
 							variant="outline"
-							className="min-h-11 border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
+							className="min-h-11 border-red-200 text-red-700 hover:bg-red-50 hover:text-red-800"
 							onClick={() => onDelete(item.no_pengajuan)}
 						>
-							<Trash2 className="mr-2 size-4" />
+							<Trash2 className="mr-2 size-4" aria-hidden="true" />
 							Hapus pengajuan
 						</Button>
 					)}
@@ -371,6 +372,7 @@ export default function DaftarIzin() {
 	const [filterDate, setFilterDate] = useState({
 		start: undefined,
 		end: undefined,
+		status: undefined,
 	});
 	const [pagination, setPagination] = useState({
 		currentPage: 1,
@@ -419,6 +421,9 @@ export default function DaftarIzin() {
 			if (filters.end) {
 				url.searchParams.append("end_date", format(filters.end, "yyyy-MM-dd"));
 			}
+			if (filters.status) {
+				url.searchParams.append("status", filters.status);
+			}
 			url.searchParams.append("page", page.toString());
 			url.searchParams.append("limit", pagination.perPage.toString());
 
@@ -464,6 +469,7 @@ export default function DaftarIzin() {
 		setFilterDate({
 			start: undefined,
 			end: undefined,
+			status: undefined,
 		});
 	};
 
@@ -533,69 +539,31 @@ export default function DaftarIzin() {
 		deleteConfirmedRef.current = false;
 	};
 
+	const hasActiveFilter = Boolean(
+		filterDate.start || filterDate.end || filterDate.status
+	);
+
 	return (
 		<div>
-			{/* Mobile summary and filters */}
-			<div className="mb-4 rounded-2xl bg-white p-4 min-[780px]:hidden">
-				<div className="mb-4 flex items-start justify-between gap-3">
-					<div>
-						<p className="text-[13px] text-[#6e6e73]">Riwayat pengajuan</p>
-						<p className="text-xl font-semibold text-[#1c1c1e]">
-							{pagination.total} izin
-						</p>
-					</div>
-					{(filterDate.start || filterDate.end) && (
-						<Button
-							variant="ghost"
-							onClick={clearFilters}
-							className="min-h-11 rounded-xl px-3 text-[#007aff] hover:bg-[#e5f1ff] hover:text-[#007aff]"
-						>
-							Hapus filter
-						</Button>
-					)}
-				</div>
-				<div className="grid grid-cols-2 gap-3">
-					<div>
-						<label className="mb-2 block text-xs font-medium text-[#1c1c1e]">
-							Tanggal Awal
-						</label>
-						<DatePicker
-							value={filterDate.start}
-							onChange={(value) => handleDateChange(value, "start")}
-							placeholder="Tanggal awal"
-							className="min-h-11 px-3 text-sm"
-						/>
-					</div>
-					<div>
-						<label className="mb-2 block text-xs font-medium text-[#1c1c1e]">
-							Tanggal Akhir
-						</label>
-						<DatePicker
-							value={filterDate.end}
-							onChange={(value) => handleDateChange(value, "end")}
-							placeholder="Tanggal akhir"
-							minDate={filterDate.start}
-							className="min-h-11 px-3 text-sm"
-						/>
-					</div>
-				</div>
-			</div>
-
-			{/* Desktop Filter */}
-			<div className="mb-6 hidden min-[780px]:block">
-				<div className="flex flex-col md:flex-row gap-4 items-end">
-					<div className="w-full md:w-1/3">
-						<label className="text-sm font-medium text-gray-700 mb-2 block">
+			{/* Filter bar, satu markup untuk semua lebar layar */}
+			<section
+				aria-label="Filter riwayat izin"
+				className="mb-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+			>
+				<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 xl:items-end">
+					<div className="space-y-2">
+						<label className="block font-figtree text-xs font-semibold tracking-wide text-slate-700">
 							Tanggal Awal
 						</label>
 						<DatePicker
 							value={filterDate.start}
 							onChange={(value) => handleDateChange(value, "start")}
 							placeholder="Pilih tanggal awal"
+							className="h-11 min-[780px]:h-10"
 						/>
 					</div>
-					<div className="w-full md:w-1/3">
-						<label className="text-sm font-medium text-gray-700 mb-2 block">
+					<div className="space-y-2">
+						<label className="block font-figtree text-xs font-semibold tracking-wide text-slate-700">
 							Tanggal Akhir
 						</label>
 						<DatePicker
@@ -603,44 +571,98 @@ export default function DaftarIzin() {
 							onChange={(value) => handleDateChange(value, "end")}
 							placeholder="Pilih tanggal akhir"
 							minDate={filterDate.start}
+							className="h-11 min-[780px]:h-10"
 						/>
 					</div>
-					<div className="flex gap-2">
-						<Button variant="outline" onClick={clearFilters} className="h-12">
-							<X className="w-4 h-4 mr-2" />
-							Reset
-						</Button>
+					<div className="space-y-2 sm:col-span-2 lg:col-span-1">
+						<label
+							htmlFor="filter-status"
+							className="block font-figtree text-xs font-semibold tracking-wide text-slate-700"
+						>
+							Status
+						</label>
+						<Select
+							value={filterDate.status ?? "all"}
+							onValueChange={(value) =>
+								handleDateChange(
+									value === "all" ? undefined : value,
+									"status"
+								)
+							}
+						>
+							<SelectTrigger
+								id="filter-status"
+								className="h-11 min-h-11 w-full min-[780px]:h-10 min-[780px]:min-h-10"
+							>
+								<SelectValue placeholder="Semua status" />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectGroup>
+									<SelectItem value="all">Semua status</SelectItem>
+									<SelectItem value="Proses Pengajuan">
+										Proses Pengajuan
+									</SelectItem>
+									<SelectItem value="Disetujui">Disetujui</SelectItem>
+									<SelectItem value="Ditolak">Ditolak</SelectItem>
+								</SelectGroup>
+							</SelectContent>
+						</Select>
+					</div>
+					<div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2 lg:col-span-3 xl:col-span-1 xl:justify-end">
+						<p className="text-sm text-slate-600">
+							Total{" "}
+							<span className="font-semibold text-slate-900">
+								{pagination.total}
+							</span>{" "}
+							izin
+						</p>
+						{hasActiveFilter && (
+							<Button
+								type="button"
+								variant="outline"
+								onClick={clearFilters}
+								className="min-h-11 rounded-lg border-slate-300 px-4 text-slate-700 hover:bg-slate-50 min-[780px]:min-h-10"
+							>
+								<X className="size-4" aria-hidden="true" />
+								Reset
+							</Button>
+						)}
 					</div>
 				</div>
-			</div>
+			</section>
 
 			{/* Mobile View */}
 			<div
 				ref={mobileHistoryRef}
 				tabIndex={-1}
+				role="region"
 				aria-label="Riwayat pengajuan izin"
-				className="min-[780px]:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007aff]"
+				className="min-[780px]:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
 			>
 				{loading ? (
 					<MobileHistorySkeleton />
 				) : izin.length === 0 ? (
-					<div className="flex flex-col items-center justify-center rounded-2xl bg-white px-6 py-12 text-center">
-						<div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-[#e5f1ff] text-[#007aff]">
-							<FileText className="size-6" />
+					<div className="flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-white px-6 py-12 text-center shadow-sm">
+						<div className="mb-3 flex size-12 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
+							<FileText className="size-6" aria-hidden="true" />
 						</div>
-						<p className="font-semibold text-[#1c1c1e]">
-							Belum ada pengajuan izin
+						<p className="font-figtree font-semibold text-slate-900">
+							{hasActiveFilter
+								? "Tidak ada izin yang cocok"
+								: "Belum ada pengajuan izin"}
 						</p>
-						<p className="mt-1 text-sm text-[#6e6e73]">
-							Pengajuan yang Anda buat akan tampil di sini.
+						<p className="mt-1 text-sm text-slate-600">
+							{hasActiveFilter
+								? "Ubah atau reset filter untuk melihat data lain."
+								: "Ajukan izin lewat tab Pengajuan untuk memulai."}
 						</p>
 					</div>
 				) : (
-					<div className="overflow-hidden rounded-2xl bg-white">
+					<div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
 						{izin.map((item) => (
 							<div
 								key={item.no_pengajuan}
-								className="[&:not(:last-child)]:border-b [&:not(:last-child)]:border-[#c6c6c8]/30"
+								className="[&:not(:last-child)]:border-b [&:not(:last-child)]:border-slate-100"
 							>
 								<MobileIzinRow item={item} onOpen={handleMobileIzinOpen} />
 							</div>
@@ -665,81 +687,161 @@ export default function DaftarIzin() {
 
 			{/* Desktop View */}
 			<div className="hidden min-[780px]:block">
-				<Table>
-					<TableHeader>
-						<TableRow>
-							<TableHead>No. Pengajuan</TableHead>
-							<TableHead>Tanggal</TableHead>
-							<TableHead>Periode</TableHead>
-							<TableHead>Urgensi</TableHead>
-							<TableHead>Kepentingan</TableHead>
-							<TableHead>Penanggung Jawab</TableHead>
-							<TableHead>Status</TableHead>
-							<TableHead>Aksi</TableHead>
-						</TableRow>
-					</TableHeader>
-					<TableBody>
-						{loading ? (
-							<TableRow>
-								<TableCell colSpan={8} className="text-center py-10">
-									<div className="flex items-center justify-center">
-										<div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
-										<span className="ml-2">Memuat data...</span>
-									</div>
-								</TableCell>
+				<div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+					<Table className="min-w-[640px]">
+						<TableHeader className="bg-slate-50">
+							<TableRow className="hover:bg-transparent">
+								<TableHead className={`${tableHeadClass} pl-4`}>
+									Pengajuan
+								</TableHead>
+								<TableHead className={tableHeadClass}>Periode</TableHead>
+								<TableHead className={`${tableHeadClass} w-full max-w-0`}>
+									Keperluan
+								</TableHead>
+								<TableHead
+									className={`${tableHeadClass} hidden xl:table-cell`}
+								>
+									Penanggung Jawab
+								</TableHead>
+								<TableHead className={tableHeadClass}>Status</TableHead>
+								<TableHead className="w-16 pr-4">
+									<span className="sr-only">Aksi</span>
+								</TableHead>
 							</TableRow>
-						) : izin.length === 0 ? (
-							<TableRow>
-								<TableCell colSpan={8} className="text-center py-10">
-									<div className="flex flex-col items-center justify-center text-gray-500">
-										<FileText className="w-12 h-12 mb-2" />
-										<p>Belum ada pengajuan izin</p>
-									</div>
-								</TableCell>
-							</TableRow>
-						) : (
-							izin.map((item) => (
-								<TableRow key={item.no_pengajuan}>
-									<TableCell className="font-medium">
-										{item.no_pengajuan}
-									</TableCell>
-									<TableCell>
-										{formatDateSafe(item.tanggal)}
-									</TableCell>
-									<TableCell>
-										<div className="flex items-center">
-											<Clock className="w-4 h-4 mr-1 text-blue-600" />
-											{formatDateSafe(item.tanggal_awal)}{" "}
-											-{" "}
-											{formatDateSafe(item.tanggal_akhir)}
-											<Badge variant="outline" className="ml-2">
-												{item.jumlah} hari
-											</Badge>
+						</TableHeader>
+						<TableBody>
+							{loading ? (
+								Array.from({ length: 5 }, (_, index) => (
+									<TableRow key={index} className="hover:bg-transparent">
+										<TableCell className="px-3 py-4 pl-4">
+											<Skeleton className="h-4 w-24" />
+											<Skeleton className="mt-2 h-3 w-20" />
+										</TableCell>
+										<TableCell className="px-3 py-4">
+											<Skeleton className="h-4 w-36" />
+											<Skeleton className="mt-2 h-3 w-10" />
+										</TableCell>
+										<TableCell className="w-full max-w-0 px-3 py-4">
+											<Skeleton className="h-4 w-24" />
+											<Skeleton className="mt-2 h-3 w-32 max-w-full" />
+											<Skeleton className="mt-2 h-3 w-20 max-w-full xl:hidden" />
+										</TableCell>
+										<TableCell className="hidden px-3 py-4 xl:table-cell">
+											<Skeleton className="h-4 w-24" />
+										</TableCell>
+										<TableCell className="px-3 py-4">
+											<Skeleton className="h-5 w-24 rounded-full" />
+										</TableCell>
+										<TableCell className="px-3 py-4 pr-4">
+											<Skeleton className="size-10" />
+										</TableCell>
+									</TableRow>
+								))
+							) : izin.length === 0 ? (
+								<TableRow>
+									<TableCell colSpan={6} className="py-12 text-center">
+										<div className="flex flex-col items-center justify-center">
+											<FileText
+												className="mb-2 size-10 text-slate-300"
+												aria-hidden="true"
+											/>
+											<p className="font-medium text-slate-700">
+												{hasActiveFilter
+													? "Tidak ada izin yang cocok"
+													: "Belum ada pengajuan izin"}
+											</p>
+											<p className="mt-1 text-sm text-slate-500">
+												{hasActiveFilter
+													? "Ubah atau reset filter untuk melihat data lain."
+													: "Ajukan izin lewat tab Pengajuan untuk memulai."}
+											</p>
 										</div>
 									</TableCell>
-									<TableCell>{item.urgensi}</TableCell>
-									<TableCell className="max-w-xs truncate">
-										{item.kepentingan}
-									</TableCell>
-									<TableCell>{item.nama_pj}</TableCell>
-									<TableCell>{getStatusBadge(item.status)}</TableCell>
-									<TableCell>
-										{item.status !== "Disetujui" && (
-											<Button
-												variant="ghost"
-												size="icon"
-												className="text-red-500 hover:text-red-600 hover:bg-red-50"
-												onClick={() => showDeleteDialog(item.no_pengajuan)}
-											>
-												<Trash2 className="w-4 h-4" />
-											</Button>
-										)}
-									</TableCell>
 								</TableRow>
-							))
-						)}
-					</TableBody>
-				</Table>
+							) : (
+								izin.map((item) => {
+									const startYear = formatDateSafe(item.tanggal_awal, "yyyy");
+									const endYear = formatDateSafe(item.tanggal_akhir, "yyyy");
+									const periodeLabel =
+										startYear === endYear
+											? `${formatDateSafe(item.tanggal_awal, "dd MMM")} – ${formatDateSafe(item.tanggal_akhir, "dd MMM yyyy")}`
+											: `${formatDateSafe(item.tanggal_awal)} – ${formatDateSafe(item.tanggal_akhir)}`;
+									const penanggungJawab = item.nama_pj || item.nik_pj || "-";
+
+									return (
+										<TableRow
+											key={item.no_pengajuan}
+											className="border-slate-100 hover:bg-slate-50"
+										>
+											<TableCell className="px-3 py-4 pl-4">
+												<div className="text-sm font-medium text-slate-900 tabular-nums">
+													{item.no_pengajuan}
+												</div>
+												<div className="mt-0.5 text-xs text-slate-500 tabular-nums">
+													Diajukan {formatDateSafe(item.tanggal)}
+												</div>
+											</TableCell>
+											<TableCell className="px-3 py-4">
+												<div className="whitespace-nowrap text-sm text-slate-900 tabular-nums">
+													{periodeLabel}
+												</div>
+												<div className="mt-0.5 text-xs text-slate-500 tabular-nums">
+													{item.jumlah} hari
+												</div>
+											</TableCell>
+											<TableCell className="w-full max-w-0 px-3 py-4">
+												<div
+													className="truncate text-sm font-medium text-slate-900"
+													title={item.urgensi}
+												>
+													{item.urgensi || "-"}
+												</div>
+												<div
+													className="mt-0.5 truncate text-xs text-slate-500"
+													title={item.kepentingan}
+												>
+													{item.kepentingan || "-"}
+												</div>
+												<div
+													className="mt-0.5 truncate text-xs text-slate-500 xl:hidden"
+													title={penanggungJawab}
+												>
+													PJ: {penanggungJawab}
+												</div>
+											</TableCell>
+											<TableCell className="hidden px-3 py-4 xl:table-cell">
+												<div
+													className="max-w-40 truncate text-sm text-slate-900"
+													title={penanggungJawab}
+												>
+													{penanggungJawab}
+												</div>
+											</TableCell>
+											<TableCell className="px-3 py-4">
+												<div className="whitespace-nowrap">
+													{getStatusBadge(item.status)}
+												</div>
+											</TableCell>
+											<TableCell className="px-3 py-4 pr-4">
+												{item.status !== "Disetujui" && (
+													<Button
+														variant="ghost"
+														size="icon"
+														className="size-10 min-h-10 min-w-10 text-slate-500 transition-colors hover:bg-red-50 hover:text-red-700"
+														onClick={() => showDeleteDialog(item.no_pengajuan)}
+														aria-label={`Hapus pengajuan ${item.no_pengajuan}`}
+													>
+														<Trash2 className="size-4" aria-hidden="true" />
+													</Button>
+												)}
+											</TableCell>
+										</TableRow>
+									);
+								})
+							)}
+						</TableBody>
+					</Table>
+				</div>
 			</div>
 
 			{/* Pagination */}
@@ -778,7 +880,7 @@ export default function DaftarIzin() {
 					<AlertDialogFooter>
 						<AlertDialogCancel>Batal</AlertDialogCancel>
 						<AlertDialogAction
-							className="bg-red-500 hover:bg-red-600"
+							className="bg-red-600 hover:bg-red-700"
 							onClick={handleDelete}
 						>
 							Hapus
