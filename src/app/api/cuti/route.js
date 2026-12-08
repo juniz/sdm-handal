@@ -44,11 +44,11 @@ export async function GET(request) {
 
 		// Tambahkan filter tanggal ke query params
 		if (startDate) {
-			countQuery += ` AND c.tanggal >= ?`;
+			countQuery += ` AND c.tanggal_awal >= ?`;
 			queryParams.push(startDate);
 		}
 		if (endDate) {
-			countQuery += ` AND c.tanggal <= ?`;
+			countQuery += ` AND c.tanggal_akhir <= ?`;
 			queryParams.push(endDate);
 		}
 
