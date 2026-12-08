@@ -1,9 +1,11 @@
 "use client";
+
 import { useState } from "react";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { useRouter } from "next/navigation";
+import { ChevronLeft, Send } from "lucide-react";
+import { toast } from "sonner";
+import moment from "moment";
 import { Button } from "@/components/ui/button";
-import { motion } from "framer-motion";
-import { Send } from "lucide-react";
 import { DatePicker } from "@/components/DatePicker";
 import {
 	Select,
@@ -15,28 +17,26 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { PegawaiCombobox } from "@/components/PegawaiCombobox";
-import { useRouter } from "next/navigation";
-import { toast } from "sonner";
-import moment from "moment";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import CutiList from "./list/page";
 
-const fadeIn = {
-	initial: { opacity: 0, y: 20 },
-	animate: { opacity: 1, y: 0 },
-	transition: { duration: 0.5 },
-};
+const panelClass = "rounded-xl border border-slate-200 bg-white shadow-sm";
+const sectionTitleClass =
+	"border-b border-slate-200 px-4 py-3 font-figtree text-sm font-bold text-slate-900";
+const labelClass =
+	"flex items-center gap-0.5 font-figtree text-xs font-semibold tracking-wide text-slate-700";
+const requiredMark = (
+	<span className="text-red-600" aria-hidden="true">
+		*
+	</span>
+);
 
-const staggerContainer = {
-	animate: {
-		transition: {
-			staggerChildren: 0.1,
-		},
-	},
-};
+const ErrorText = ({ children }) =>
+	children ? (
+		<p className="text-xs font-medium text-red-600">{children}</p>
+	) : null;
 
 function PengajuanCutiForm() {
-	const router = useRouter();
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [form, setForm] = useState({
 		tanggal_awal: "",
@@ -62,16 +62,17 @@ function PengajuanCutiForm() {
 		alamat: "",
 	});
 
+	const today = new Date();
+	today.setHours(0, 0, 0, 0);
+
 	const validateDates = () => {
 		const newErrors = {};
-		const today = new Date();
-		today.setHours(0, 0, 0, 0);
-		const yesterday = new Date(today);
-		yesterday.setDate(yesterday.getDate() - 1);
+		const currentDay = new Date();
+		currentDay.setHours(0, 0, 0, 0);
 
 		if (!date.tanggal_awal) {
 			newErrors.tanggal_awal = "Tanggal awal wajib diisi";
-		} else if (date.tanggal_awal < today) {
+		} else if (date.tanggal_awal < currentDay) {
 			newErrors.tanggal_awal = "Tanggal awal tidak boleh kurang dari hari ini";
 		}
 
@@ -152,7 +153,6 @@ function PengajuanCutiForm() {
 
 			if (data.status === "success") {
 				toast.success("Pengajuan cuti berhasil disimpan");
-				// Reset form
 				setForm({
 					tanggal_awal: "",
 					tanggal_akhir: "",
@@ -178,177 +178,243 @@ function PengajuanCutiForm() {
 	};
 
 	return (
-		<form onSubmit={handleSubmit} className="space-y-6">
-			<motion.div
-				variants={staggerContainer}
-				className="grid grid-cols-1 md:grid-cols-2 gap-6"
-			>
-				<motion.div variants={fadeIn} className="space-y-2">
-					<label className="text-sm font-medium text-gray-700 flex items-center gap-1">
-						<span className="text-red-500">*</span>
-						Tanggal Awal
-					</label>
-					<DatePicker
-						value={date.tanggal_awal}
-						onChange={(value) => handleDateChange(value, "tanggal_awal")}
-						placeholder="Pilih tanggal awal"
-						error={errors.tanggal_awal}
-						minDate={(() => {
-							const today = new Date();
-							today.setHours(0, 0, 0, 0);
-							return today;
-						})()}
-					/>
-				</motion.div>
+		<form
+			onSubmit={handleSubmit}
+			className="space-y-6 max-[767px]:pb-[calc(11rem+env(safe-area-inset-bottom))]"
+		>
+			<div className="grid gap-5 min-[780px]:grid-cols-2 min-[780px]:items-start min-[780px]:gap-6">
+				<section
+					aria-labelledby="periode-title"
+					className={`${panelClass} min-[780px]:col-span-2`}
+				>
+					<h2 id="periode-title" className={sectionTitleClass}>
+						Periode Cuti
+					</h2>
+					<div className="grid gap-4 p-4 min-[780px]:grid-cols-2">
+						<div className="space-y-2">
+							<label className={labelClass}>
+								{requiredMark}
+								Tanggal Awal
+							</label>
+							<DatePicker
+								value={date.tanggal_awal}
+								onChange={(value) => handleDateChange(value, "tanggal_awal")}
+								placeholder="Pilih tanggal awal"
+								minDate={today}
+								className={`h-11 min-[780px]:h-10 ${
+									errors.tanggal_awal
+										? "border-red-500 hover:border-red-500 focus:ring-red-200"
+										: ""
+								}`}
+							/>
+							<ErrorText>{errors.tanggal_awal}</ErrorText>
+						</div>
 
-				<motion.div variants={fadeIn} className="space-y-2">
-					<label className="text-sm font-medium text-gray-700 flex items-center gap-1">
-						<span className="text-red-500">*</span>
-						Tanggal Akhir
-					</label>
-					<DatePicker
-						value={date.tanggal_akhir}
-						onChange={(value) => handleDateChange(value, "tanggal_akhir")}
-						placeholder="Pilih tanggal akhir"
-						error={errors.tanggal_akhir}
-						minDate={date.tanggal_awal}
-					/>
-				</motion.div>
+						<div className="space-y-2">
+							<label className={labelClass}>
+								{requiredMark}
+								Tanggal Akhir
+							</label>
+							<DatePicker
+								value={date.tanggal_akhir}
+								onChange={(value) => handleDateChange(value, "tanggal_akhir")}
+								placeholder="Pilih tanggal akhir"
+								minDate={date.tanggal_awal}
+								className={`h-11 min-[780px]:h-10 ${
+									errors.tanggal_akhir
+										? "border-red-500 hover:border-red-500 focus:ring-red-200"
+										: ""
+								}`}
+							/>
+							<ErrorText>{errors.tanggal_akhir}</ErrorText>
+						</div>
+					</div>
+				</section>
 
-				<motion.div variants={fadeIn} className="space-y-2">
-					<label className="text-sm font-medium text-gray-700 flex items-center gap-1">
-						<span className="text-red-500">*</span>
-						Jenis Cuti
-					</label>
-					<Select
-						value={form.urgensi}
-						onValueChange={(value) => setForm({ ...form, urgensi: value })}
-					>
-						<SelectTrigger className="w-full">
-							<SelectValue placeholder="Pilih jenis cuti" />
-						</SelectTrigger>
-						<SelectContent>
-							<SelectGroup>
-								<SelectItem value="Tahunan">Cuti Tahunan</SelectItem>
-								<SelectItem value="Sakit">Cuti Sakit</SelectItem>
-								<SelectItem value="Istimewa">Cuti Istimewa</SelectItem>
-								<SelectItem value="Ibadah Keagamaan">
-									Cuti Ibadah Keagamaan
-								</SelectItem>
-								<SelectItem value="Melahirkan">Cuti Melahirkan</SelectItem>
-								<SelectItem value="Di Luar Tanggungan">
-									Cuti Di Luar Tanggungan
-								</SelectItem>
-							</SelectGroup>
-						</SelectContent>
-					</Select>
-				</motion.div>
+				<section aria-labelledby="detail-title" className={panelClass}>
+					<h2 id="detail-title" className={sectionTitleClass}>
+						Detail Cuti
+					</h2>
+					<div className="space-y-4 p-4">
+						<div className="space-y-2">
+							<label htmlFor="urgensi" className={labelClass}>
+								{requiredMark}
+								Jenis Cuti
+							</label>
+							<Select
+								value={form.urgensi}
+								onValueChange={(value) => {
+									setForm({ ...form, urgensi: value });
+									setErrors((prev) => ({ ...prev, urgensi: "" }));
+								}}
+							>
+								<SelectTrigger
+									id="urgensi"
+									aria-invalid={Boolean(errors.urgensi)}
+									className={`min-h-11 w-full bg-white min-[780px]:min-h-10 ${
+										errors.urgensi
+											? "border-red-500 focus-visible:ring-red-200"
+											: ""
+									}`}
+								>
+									<SelectValue placeholder="Pilih jenis cuti" />
+								</SelectTrigger>
+								<SelectContent>
+									<SelectGroup>
+										<SelectItem value="Tahunan">Cuti Tahunan</SelectItem>
+										<SelectItem value="Sakit">Cuti Sakit</SelectItem>
+										<SelectItem value="Istimewa">Cuti Istimewa</SelectItem>
+										<SelectItem value="Ibadah Keagamaan">
+											Cuti Ibadah Keagamaan
+										</SelectItem>
+										<SelectItem value="Melahirkan">Cuti Melahirkan</SelectItem>
+										<SelectItem value="Di Luar Tanggungan">
+											Cuti Di Luar Tanggungan
+										</SelectItem>
+									</SelectGroup>
+								</SelectContent>
+							</Select>
+							<ErrorText>{errors.urgensi}</ErrorText>
+						</div>
 
-				<motion.div variants={fadeIn} className="space-y-2">
-					<label className="text-sm font-medium text-gray-700 flex items-center gap-1">
-						<span className="text-red-500">*</span>
-						Penanggung Jawab
-					</label>
-					<PegawaiCombobox
-						value={form.nik_pj}
-						onValueChange={handlePegawaiChange}
-						error={errors.nik_pj}
-					/>
-				</motion.div>
+						<div className="space-y-2">
+							<label htmlFor="kepentingan" className={labelClass}>
+								{requiredMark}
+								Kepentingan
+							</label>
+							<Textarea
+								id="kepentingan"
+								name="kepentingan"
+								value={form.kepentingan}
+								onChange={handleChange}
+								required
+								aria-invalid={Boolean(errors.kepentingan)}
+								placeholder="Jelaskan kepentingan cuti..."
+								className={`min-h-24 bg-white ${
+									errors.kepentingan
+										? "border-red-500 focus-visible:ring-red-200"
+										: ""
+								}`}
+							/>
+							<ErrorText>{errors.kepentingan}</ErrorText>
+						</div>
 
-				<motion.div variants={fadeIn} className="space-y-2 md:col-span-2">
-					<label className="text-sm font-medium text-gray-700 flex items-center gap-1">
-						<span className="text-red-500">*</span>
-						Kepentingan
-					</label>
-					<Textarea
-						name="kepentingan"
-						value={form.kepentingan}
-						onChange={handleChange}
-						required
-						placeholder="Jelaskan kepentingan cuti..."
-						error={errors.kepentingan}
-					/>
-				</motion.div>
+						<div className="space-y-2">
+							<label htmlFor="alamat" className={labelClass}>
+								{requiredMark}
+								Alamat Selama Cuti
+							</label>
+							<Textarea
+								id="alamat"
+								name="alamat"
+								value={form.alamat}
+								onChange={handleChange}
+								required
+								aria-invalid={Boolean(errors.alamat)}
+								placeholder="Masukkan alamat lengkap selama cuti..."
+								className={`min-h-24 bg-white ${
+									errors.alamat
+										? "border-red-500 focus-visible:ring-red-200"
+										: ""
+								}`}
+							/>
+							<ErrorText>{errors.alamat}</ErrorText>
+						</div>
+					</div>
+				</section>
 
-				<motion.div variants={fadeIn} className="space-y-2 md:col-span-2">
-					<label className="text-sm font-medium text-gray-700 flex items-center gap-1">
-						<span className="text-red-500">*</span>
-						Alamat Selama Cuti
-					</label>
-					<Textarea
-						name="alamat"
-						value={form.alamat}
-						onChange={handleChange}
-						required
-						placeholder="Masukkan alamat lengkap selama cuti..."
-						error={errors.alamat}
-					/>
-				</motion.div>
-			</motion.div>
+				<section aria-labelledby="handover-title" className={panelClass}>
+					<h2 id="handover-title" className={sectionTitleClass}>
+						Serah Terima
+					</h2>
+					<div className="space-y-2 p-4">
+						<label className={labelClass}>
+							{requiredMark}
+							Penanggung Jawab
+						</label>
+						<PegawaiCombobox
+							value={form.nik_pj}
+							onValueChange={handlePegawaiChange}
+							error={errors.nik_pj}
+						/>
+					</div>
+				</section>
+			</div>
 
-			<motion.div variants={fadeIn} className="pt-6 flex justify-end">
+			<div className="flex justify-end pt-2 max-[767px]:fixed max-[767px]:inset-x-0 max-[767px]:bottom-[calc(5.5rem+env(safe-area-inset-bottom))] max-[767px]:z-50 max-[767px]:border-t max-[767px]:border-slate-200 max-[767px]:bg-white max-[767px]:px-4 max-[767px]:pb-4 max-[767px]:pt-3">
 				<Button
 					type="submit"
-					className="w-full md:w-auto px-8 py-2 text-base font-semibold bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-lg transition-all duration-300 transform hover:scale-105 flex items-center justify-center gap-2"
+					className="min-h-11 w-full gap-2 rounded-lg bg-sky-600 px-8 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-sky-700 focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:opacity-60 md:w-auto max-[767px]:min-h-12"
 					disabled={isSubmitting}
 				>
 					{isSubmitting ? (
 						<>
-							<div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+							<span
+								className="size-5 animate-spin rounded-full border-2 border-white border-t-transparent"
+								aria-hidden="true"
+							/>
 							<span>Menyimpan...</span>
 						</>
 					) : (
 						<>
-							<Send className="w-5 h-5" />
+							<Send className="size-4" aria-hidden="true" />
 							<span>Ajukan Cuti</span>
 						</>
 					)}
 				</Button>
-			</motion.div>
+			</div>
 		</form>
 	);
 }
 
 export default function CutiPage() {
+	const router = useRouter();
+
 	return (
-		<div className="min-h-[80vh] bg-gradient-to-br from-blue-50 to-indigo-50">
-			<motion.div
-				initial="initial"
-				animate="animate"
-				variants={staggerContainer}
-				className="max-w-6xl mx-auto"
-			>
-				<motion.div variants={fadeIn}>
-					<Card className="backdrop-blur-sm bg-white/90 shadow-xl border-0">
-						<CardHeader className="space-y-1 bg-gradient-to-r from-blue-600 to-indigo-600 text-white p-4 md:p-6">
-							<motion.div
-								initial={{ scale: 0.95 }}
-								animate={{ scale: 1 }}
-								transition={{ duration: 0.3 }}
-							>
-								<CardTitle className="text-xl md:text-2xl font-bold text-center">
-									Pengajuan Cuti
-								</CardTitle>
-							</motion.div>
-						</CardHeader>
-						<CardContent className="p-4 md:p-6">
-							<Tabs defaultValue="pengajuan" className="w-full">
-								<TabsList className="w-full justify-start my-4">
-									<TabsTrigger value="pengajuan">Pengajuan Cuti</TabsTrigger>
-									<TabsTrigger value="daftar">Daftar Cuti</TabsTrigger>
-								</TabsList>
-								<TabsContent value="pengajuan">
-									<PengajuanCutiForm />
-								</TabsContent>
-								<TabsContent value="daftar">
-									<CutiList />
-								</TabsContent>
-							</Tabs>
-						</CardContent>
-					</Card>
-				</motion.div>
-			</motion.div>
+		<div className="min-h-[80vh] bg-slate-50">
+			<div className="mx-auto w-full max-w-6xl px-4 py-5 md:px-6 md:py-6">
+				<header className="mb-5 flex items-start gap-3 md:mb-6">
+					<button
+						type="button"
+						onClick={() => router.back()}
+						className="-ml-2 flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 min-[780px]:hidden"
+						aria-label="Kembali ke halaman sebelumnya"
+					>
+						<ChevronLeft className="size-5" aria-hidden="true" />
+					</button>
+					<div className="min-w-0">
+						<h1 className="font-figtree text-2xl font-bold tracking-tight text-slate-900">
+							Cuti
+						</h1>
+						<p className="mt-1 text-sm text-slate-600">
+							Ajukan cuti dan pantau riwayat pengajuan Anda.
+						</p>
+					</div>
+				</header>
+
+				<Tabs defaultValue="pengajuan" className="w-full">
+					<TabsList className="grid h-12 w-full grid-cols-2 rounded-lg bg-slate-100 p-0.5 min-[780px]:h-10 min-[780px]:max-w-xs">
+						<TabsTrigger
+							value="pengajuan"
+							className="h-11 rounded-md font-figtree text-sm font-semibold text-slate-600 transition-colors focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm min-[780px]:h-9"
+						>
+							Pengajuan
+						</TabsTrigger>
+						<TabsTrigger
+							value="daftar"
+							className="h-11 rounded-md font-figtree text-sm font-semibold text-slate-600 transition-colors focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm min-[780px]:h-9"
+						>
+							Riwayat
+						</TabsTrigger>
+					</TabsList>
+					<TabsContent value="pengajuan" className="mt-4">
+						<PengajuanCutiForm />
+					</TabsContent>
+					<TabsContent value="daftar" className="mt-4">
+						<CutiList />
+					</TabsContent>
+				</Tabs>
+			</div>
 		</div>
 	);
 }
