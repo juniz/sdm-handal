@@ -21,6 +21,7 @@ export async function GET(request) {
 		const { searchParams } = new URL(request.url);
 		const startDate = searchParams.get("start_date");
 		const endDate = searchParams.get("end_date");
+		const status = searchParams.get("status");
 		const page = parseInt(searchParams.get("page") || "1");
 		const limit = parseInt(searchParams.get("limit") || "10");
 		const offset = (page - 1) * limit;
@@ -51,6 +52,10 @@ export async function GET(request) {
 			countQuery += ` AND i.tanggal_akhir <= ?`;
 			queryParams.push(endDate);
 		}
+		if (status) {
+			countQuery += ` AND i.status = ?`;
+			queryParams.push(status);
+		}
 
 		// Eksekusi query total
 		const [totalResult] = await rawQuery(countQuery, queryParams);
@@ -72,10 +77,13 @@ export async function GET(request) {
 		const dataQueryParams = [...queryParams];
 
 		if (startDate) {
-			dataQuery += ` AND i.tanggal >= ?`;
+			dataQuery += ` AND i.tanggal_awal >= ?`;
 		}
 		if (endDate) {
-			dataQuery += ` AND i.tanggal <= ?`;
+			dataQuery += ` AND i.tanggal_akhir <= ?`;
+		}
+		if (status) {
+			dataQuery += ` AND i.status = ?`;
 		}
 
 		// Tambahkan ordering dan limit

@@ -1,111 +1,59 @@
 "use client";
 
-import { motion } from "framer-motion";
-import { CalendarCheck, ChevronLeft } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
-import {
-	Card,
-	CardContent,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import PengajuanIzinForm from "./components/PengajuanIzinForm";
 import DaftarIzin from "./components/DaftarIzin";
-
-const fadeIn = {
-	initial: { opacity: 0, y: 20 },
-	animate: { opacity: 1, y: 0 },
-	transition: { duration: 0.5 },
-};
-
-const staggerContainer = {
-	animate: {
-		transition: {
-			staggerChildren: 0.1,
-		},
-	},
-};
 
 export default function IzinPage() {
 	const router = useRouter();
 
 	return (
-		<div className="min-h-[80vh] bg-gradient-to-br from-blue-50 to-indigo-50 max-[779px]:bg-[#f2f2f7] max-[779px]:pb-6">
-			<header className="bg-[#f2f2f7] pt-1 min-[780px]:hidden">
-				<button
-					type="button"
-					onClick={() => router.back()}
-					className="flex min-h-11 items-center gap-0.5 px-3 text-[17px] font-medium text-[#007aff] transition-opacity active:opacity-40"
-					aria-label="Kembali ke halaman sebelumnya"
-				>
-					<ChevronLeft className="size-6" aria-hidden="true" />
-					Kembali
-				</button>
-
-				<div className="flex items-center gap-4 px-5 pb-4 pt-1">
-					<div>
-						<h1 className="text-[34px] font-bold leading-tight tracking-tight text-[#1c1c1e]">
+		<div className="min-h-[80vh] bg-slate-50">
+			<div className="mx-auto w-full max-w-6xl px-4 py-5 md:px-6 md:py-6">
+				<header className="mb-5 flex items-start gap-3 md:mb-6">
+					<button
+						type="button"
+						onClick={() => router.back()}
+						className="-ml-2 flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 min-[780px]:hidden"
+						aria-label="Kembali ke halaman sebelumnya"
+					>
+						<ChevronLeft className="size-5" aria-hidden="true" />
+					</button>
+					<div className="min-w-0">
+						<h1 className="font-figtree text-2xl font-bold tracking-tight text-slate-900">
 							Izin
 						</h1>
-						<p className="text-[13px] font-medium text-[#6e6e73]">
-							Manajemen Pengajuan Izin
+						<p className="mt-1 text-sm text-slate-600">
+							Ajukan izin dan pantau riwayat pengajuan Anda.
 						</p>
 					</div>
-					<div className="ml-auto flex size-12 items-center justify-center rounded-xl bg-[#007aff] text-white shadow-sm">
-						<CalendarCheck className="size-6" aria-hidden="true" />
-					</div>
-				</div>
-			</header>
+				</header>
 
-			<motion.div
-				initial="initial"
-				animate="animate"
-				variants={staggerContainer}
-				className="mx-auto max-w-6xl"
-			>
-				<motion.div variants={fadeIn}>
-					<Card className="backdrop-blur-sm bg-white/90 shadow-xl border-0 max-[779px]:rounded-none max-[779px]:bg-transparent max-[779px]:shadow-none max-[779px]:backdrop-blur-none">
-						<CardHeader className="space-y-1 bg-gradient-to-r from-blue-600 to-indigo-600 text-white p-4 md:p-6 max-[779px]:hidden">
-							<motion.div
-								initial={{ scale: 0.95 }}
-								animate={{ scale: 1 }}
-								transition={{ duration: 0.3 }}
-							>
-								<CardTitle className="text-xl md:text-2xl font-bold text-center">
-									Pengajuan Izin
-								</CardTitle>
-							</motion.div>
-						</CardHeader>
-						<CardContent className="p-4 md:p-6 max-[779px]:px-4 max-[779px]:pb-0 max-[779px]:pt-1">
-							<Tabs defaultValue="pengajuan" className="w-full">
-								<TabsList className="w-full justify-start my-4 max-[779px]:mt-0 max-[779px]:mb-5 max-[779px]:grid max-[779px]:h-12 max-[779px]:grid-cols-2 max-[779px]:rounded-lg max-[779px]:bg-[#e3e3e8] max-[779px]:p-0.5">
-									<TabsTrigger
-										value="pengajuan"
-										className="max-[779px]:h-11 max-[779px]:rounded-[7px] max-[779px]:text-[13px] max-[779px]:font-semibold max-[779px]:text-[#6e6e73] max-[779px]:shadow-none max-[779px]:data-[state=active]:bg-white max-[779px]:data-[state=active]:text-[#1c1c1e] max-[779px]:data-[state=active]:shadow-sm"
-									>
-										<span className="min-[780px]:hidden">Pengajuan</span>
-										<span className="hidden min-[780px]:inline">Pengajuan Izin</span>
-									</TabsTrigger>
-									<TabsTrigger
-										value="daftar"
-										className="max-[779px]:h-11 max-[779px]:rounded-[7px] max-[779px]:text-[13px] max-[779px]:font-semibold max-[779px]:text-[#6e6e73] max-[779px]:shadow-none max-[779px]:data-[state=active]:bg-white max-[779px]:data-[state=active]:text-[#1c1c1e] max-[779px]:data-[state=active]:shadow-sm"
-									>
-										<span className="min-[780px]:hidden">Riwayat</span>
-										<span className="hidden min-[780px]:inline">Daftar Izin</span>
-									</TabsTrigger>
-								</TabsList>
-								<TabsContent value="pengajuan">
-									<PengajuanIzinForm />
-								</TabsContent>
-								<TabsContent value="daftar">
-									<DaftarIzin />
-								</TabsContent>
-							</Tabs>
-						</CardContent>
-					</Card>
-				</motion.div>
-			</motion.div>
+				<Tabs defaultValue="pengajuan" className="w-full">
+					<TabsList className="grid h-12 w-full grid-cols-2 rounded-lg bg-slate-100 p-0.5 min-[780px]:h-10 min-[780px]:max-w-xs">
+						<TabsTrigger
+							value="pengajuan"
+							className="h-11 rounded-md font-figtree text-sm font-semibold text-slate-600 transition-colors focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm min-[780px]:h-9"
+						>
+							Pengajuan
+						</TabsTrigger>
+						<TabsTrigger
+							value="daftar"
+							className="h-11 rounded-md font-figtree text-sm font-semibold text-slate-600 transition-colors focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm min-[780px]:h-9"
+						>
+							Riwayat
+						</TabsTrigger>
+					</TabsList>
+					<TabsContent value="pengajuan" className="mt-4">
+						<PengajuanIzinForm />
+					</TabsContent>
+					<TabsContent value="daftar" className="mt-4">
+						<DaftarIzin />
+					</TabsContent>
+				</Tabs>
+			</div>
 		</div>
 	);
 }
