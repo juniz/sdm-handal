@@ -719,7 +719,7 @@ export default function MappingJenisModal({ isOpen, onClose }) {
 					</TabsContent>
 
 					{/* TAB 2: KELOLA KATEGORI */}
-					<TabsContent value="kategori" className="flex-1 flex flex-col p-6 pt-4 gap-4 overflow-y-auto mt-0">
+					<TabsContent value="kategori" className="flex-1 min-h-0 flex flex-col p-6 pt-4 gap-4 overflow-hidden mt-0">
 						{/* Form Tambah Kategori */}
 						<form
 							onSubmit={handleAddKategori}
@@ -755,9 +755,9 @@ export default function MappingJenisModal({ isOpen, onClose }) {
 						</form>
 
 						{/* Daftar Kategori */}
-						<div className="border rounded-lg overflow-hidden">
+						<div className="flex-1 min-h-0 border rounded-lg overflow-y-auto">
 							<Table>
-								<TableHeader className="bg-slate-50">
+								<TableHeader className="bg-slate-50 sticky top-0 z-10">
 									<TableRow>
 										<TableHead className="w-16 text-center text-xs">Urutan</TableHead>
 										<TableHead className="text-xs">Nama Kategori</TableHead>
