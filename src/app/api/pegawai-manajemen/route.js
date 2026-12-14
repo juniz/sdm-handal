@@ -53,7 +53,7 @@ export async function GET(request) {
 		params.push(limit, offset);
 		const data = await rawQuery(
 			`
-			SELECT p.*, d.nama as nama_departemen, sk.ktg as nama_stts_kerja,
+			SELECT p.*, d.nama as nama_departemen, sk.ktg as nama_stts_kerja, kel.nama_kelompok as nama_pangkat,
 				tkj.threshold_persen,
 				tkj.bobot_jabatan,
 				tkj.bobot_personal,

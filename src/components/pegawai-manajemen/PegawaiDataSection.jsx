@@ -474,6 +474,7 @@ export default function PegawaiDataSection() {
 										<TableHead>NIK</TableHead>
 										<TableHead>Nama</TableHead>
 										<TableHead>Jabatan</TableHead>
+										<TableHead>Pangkat</TableHead>
 										<TableHead>Departemen</TableHead>
 										{/* <TableHead className="text-center">Total Index</TableHead> */}
 										{/* <TableHead className="text-center group relative">
@@ -499,6 +500,7 @@ export default function PegawaiDataSection() {
 											</TableCell>
 											<TableCell className="font-medium">{p.nama}</TableCell>
 											<TableCell>{p.jbtn || "-"}</TableCell>
+											<TableCell>{p.nama_pangkat && p.nama_pangkat !== '-' ? p.nama_pangkat : '-'}</TableCell>
 											<TableCell>
 												{p.nama_departemen || p.departemen || "-"}
 											</TableCell>
@@ -598,6 +600,12 @@ export default function PegawaiDataSection() {
 												Jabatan
 											</div>
 											<div className="font-medium">{p.jbtn || "-"}</div>
+										</div>
+										<div className="col-span-2 sm:col-span-1">
+											<div className="text-xs text-gray-500 mb-0.5">
+												Pangkat
+											</div>
+											<div className="font-medium">{p.nama_pangkat && p.nama_pangkat !== '-' ? p.nama_pangkat : '-'}</div>
 										</div>
 										<div className="col-span-2 sm:col-span-1">
 											<div className="text-xs text-gray-500 mb-0.5">
