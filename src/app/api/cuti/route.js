@@ -1,7 +1,59 @@
 import { NextResponse } from "next/server";
-import { insert, rawQuery, selectFirst, delete_ } from "@/lib/db-helper";
-import { getUser } from "@/lib/auth";
-import { differenceInDays, format } from "date-fns";
+import { gqlServer, requireAuthToken } from "@/lib/gql-server";
+import {
+	handleLeaveError,
+	leaveError,
+	parseJsonBody,
+	parseLeavePagination,
+} from "@/lib/absensi-proxy";
+
+const CUTI_LIST_QUERY = `
+	query CutiList($filter: CutiFilterInput) {
+		cutiList(filter: $filter) {
+			data {
+				no_pengajuan
+				tanggal
+				tanggal_awal
+				tanggal_akhir
+				nik
+				urgensi
+				alamat
+				jumlah
+				kepentingan
+				nik_pj
+				status
+				nama_pegawai
+				nama_pj
+			}
+			meta {
+				total
+				totalPages
+				currentPage
+				perPage
+				from
+				to
+			}
+		}
+	}
+`;
+
+const CREATE_CUTI_MUTATION = `
+	mutation CreateCuti($input: CreateCutiInput!) {
+		createCuti(input: $input) {
+			no_pengajuan
+			message
+		}
+	}
+`;
+
+const DELETE_CUTI_MUTATION = `
+	mutation DeleteCuti($no_pengajuan: String!) {
+		deleteCuti(no_pengajuan: $no_pengajuan) {
+			success
+			message
+		}
+	}
+`;
 
 /**
  * @route GET /api/cuti
@@ -9,103 +61,42 @@ import { differenceInDays, format } from "date-fns";
  */
 export async function GET(request) {
 	try {
-		const user = await getUser();
-		if (!user) {
-			return NextResponse.json(
-				{ status: "error", message: "Unauthorized" },
-				{ status: 401 }
-			);
-		}
+		await requireAuthToken();
 
-		// Parse URL params
 		const { searchParams } = new URL(request.url);
+		const pagination = parseLeavePagination(searchParams);
+		if (pagination.error) return pagination.error;
+
 		const startDate = searchParams.get("start_date");
 		const endDate = searchParams.get("end_date");
-		const page = parseInt(searchParams.get("page") || "1");
-		const limit = parseInt(searchParams.get("limit") || "10");
-		const offset = (page - 1) * limit;
+		const filter = {
+			page: pagination.page,
+			limit: pagination.limit,
+			...(startDate ? { start_date: startDate } : {}),
+			...(endDate ? { end_date: endDate } : {}),
+		};
 
-		const pegawai = await selectFirst({
-			table: "pegawai",
-			where: {
-				id: user.id,
-			},
-			columns: ["nik", "nama"],
-		});
-
-		// Buat query base untuk total data
-		let countQuery = `
-			SELECT COUNT(*) as total
-			FROM pengajuan_cuti c
-			WHERE c.nik = ?
-		`;
-
-		const queryParams = [pegawai.nik];
-
-		// Tambahkan filter tanggal ke query params
-		if (startDate) {
-			countQuery += ` AND c.tanggal_awal >= ?`;
-			queryParams.push(startDate);
-		}
-		if (endDate) {
-			countQuery += ` AND c.tanggal_akhir <= ?`;
-			queryParams.push(endDate);
-		}
-
-		// Eksekusi query total
-		const [totalResult] = await rawQuery(countQuery, queryParams);
-		const total = totalResult.total;
-		const totalPages = Math.ceil(total / limit);
-
-		// Buat query untuk data dengan pagination
-		let dataQuery = `
-			SELECT 
-				c.*,
-				p1.nama as nama_pegawai,
-				p2.nama as nama_pj
-			FROM pengajuan_cuti c
-			LEFT JOIN pegawai p1 ON c.nik = p1.nik
-			LEFT JOIN pegawai p2 ON c.nik_pj = p2.nik
-			WHERE c.nik = ?
-		`;
-
-		const dataQueryParams = [...queryParams];
-
-		if (startDate) {
-			dataQuery += ` AND c.tanggal_awal >= ?`;
-		}
-		if (endDate) {
-			dataQuery += ` AND c.tanggal_akhir <= ?`;
-		}
-
-		// Tambahkan ordering dan limit
-		dataQuery += ` ORDER BY c.tanggal DESC LIMIT ? OFFSET ?`;
-		dataQueryParams.push(limit, offset);
-
-		const cuti = await rawQuery(dataQuery, dataQueryParams);
+		const gqlData = await gqlServer(CUTI_LIST_QUERY, { filter });
+		const result = gqlData?.cutiList;
 
 		return NextResponse.json({
 			status: "success",
 			message: "Data pengajuan cuti berhasil diambil",
-			data: cuti,
-			meta: {
-				total,
-				totalPages,
-				currentPage: page,
-				perPage: limit,
-				from: offset + 1,
-				to: Math.min(offset + limit, total),
+			data: result?.data || [],
+			meta: result?.meta || {
+				total: 0,
+				totalPages: 0,
+				currentPage: pagination.page,
+				perPage: pagination.limit,
+				from: 0,
+				to: 0,
 			},
 		});
 	} catch (error) {
-		console.error("[API] Error fetching cuti:", error);
-		return NextResponse.json(
-			{
-				status: "error",
-				message: "Gagal mengambil data pengajuan cuti",
-				error: process.env.NODE_ENV === "development" ? error.stack : undefined,
-			},
-			{ status: 500 }
+		return handleLeaveError(
+			error,
+			"[API] Error fetching cuti",
+			"Gagal mengambil data pengajuan cuti"
 		);
 	}
 }
@@ -116,115 +107,55 @@ export async function GET(request) {
  */
 export async function POST(request) {
 	try {
-		const user = await getUser();
-		if (!user) {
-			return NextResponse.json(
-				{ status: "error", message: "Unauthorized" },
-				{ status: 401 }
-			);
+		await requireAuthToken();
+
+		const body = await parseJsonBody(request);
+		if (!body || typeof body !== "object") {
+			return leaveError("Payload tidak valid");
 		}
 
-		const body = await request.json();
-		const {
-			tanggal_awal,
-			tanggal_akhir,
-			urgensi,
-			kepentingan,
-			alamat,
-			nik_pj,
-		} = body;
+		const { tanggal_awal, tanggal_akhir, urgensi, kepentingan, alamat, nik_pj } = body;
 
-		// Generate no_pengajuan
-		const today = new Date(
-			new Date().toLocaleString("en-US", { timeZone: "Asia/Jakarta" })
-		);
-		const year = today.getFullYear();
-		const month = String(today.getMonth() + 1).padStart(2, "0");
-		const day = String(today.getDate()).padStart(2, "0");
-		// Get last number
-		const lastCuti = await rawQuery(
-			"SELECT no_pengajuan FROM pengajuan_cuti WHERE YEAR(tanggal) = ? ORDER BY no_pengajuan DESC LIMIT 1",
-			[year]
-		);
-
-		let sequence = 1;
-		if (lastCuti.length > 0) {
-			const lastNumber = parseInt(lastCuti[0].no_pengajuan.slice(-3));
-			sequence = lastNumber + 1;
-		}
-
-		const no_pengajuan = `PC${year}${month}${day}${String(sequence).padStart(
-			3,
-			"0"
-		)}`;
-
-		// Hitung jumlah hari
-		const startDate = new Date(tanggal_awal);
-		const endDate = new Date(tanggal_akhir);
-		const jumlah = differenceInDays(endDate, startDate) + 1;
-
-		// Validasi data
 		if (!tanggal_awal || !tanggal_akhir) {
-			throw new Error("Tanggal awal dan akhir wajib diisi");
+			return leaveError("Tanggal awal dan akhir wajib diisi");
+		}
+		if (!urgensi) {
+			return leaveError("Urgensi wajib dipilih");
 		}
 		if (!kepentingan) {
-			throw new Error("Kepentingan wajib diisi");
+			return leaveError("Kepentingan wajib diisi");
 		}
 		if (!alamat) {
-			throw new Error("Alamat selama cuti wajib diisi");
+			return leaveError("Alamat selama cuti wajib diisi");
 		}
 		if (!nik_pj) {
-			throw new Error("Penanggung jawab wajib dipilih");
-		}
-		if (jumlah < 1) {
-			throw new Error(
-				"Tanggal akhir harus lebih besar atau sama dengan tanggal awal"
-			);
+			return leaveError("Penanggung jawab wajib dipilih");
 		}
 
-		const pegawai = await selectFirst({
-			table: "pegawai",
-			where: {
-				id: user.id,
+		const gqlData = await gqlServer(CREATE_CUTI_MUTATION, {
+			input: {
+				tanggal_awal: String(tanggal_awal),
+				tanggal_akhir: String(tanggal_akhir),
+				urgensi: String(urgensi),
+				kepentingan: String(kepentingan),
+				alamat: String(alamat),
+				nik_pj: String(nik_pj),
 			},
-			columns: ["nik", "nama"],
 		});
-
-		const data = {
-			no_pengajuan,
-			tanggal: format(today, "yyyy-MM-dd"),
-			tanggal_awal,
-			tanggal_akhir,
-			nik: pegawai.nik,
-			urgensi,
-			kepentingan,
-			alamat,
-			jumlah,
-			nik_pj,
-			status: "Proses Pengajuan",
-		};
-
-		await insert({
-			table: "pengajuan_cuti",
-			data,
-		});
+		const result = gqlData?.createCuti;
 
 		return NextResponse.json({
 			status: "success",
-			message: "Pengajuan cuti berhasil disimpan",
+			message: result?.message || "Pengajuan cuti berhasil disimpan",
 			data: {
-				no_pengajuan,
+				no_pengajuan: result?.no_pengajuan,
 			},
 		});
 	} catch (error) {
-		console.error("[API] Error saving cuti:", error);
-		return NextResponse.json(
-			{
-				status: "error",
-				message: error.message || "Gagal menyimpan pengajuan cuti",
-				error: process.env.NODE_ENV === "development" ? error.stack : undefined,
-			},
-			{ status: 500 }
+		return handleLeaveError(
+			error,
+			"[API] Error saving cuti",
+			"Gagal menyimpan pengajuan cuti"
 		);
 	}
 }
@@ -235,80 +166,27 @@ export async function POST(request) {
  */
 export async function DELETE(request) {
 	try {
-		const user = await getUser();
-		if (!user) {
-			return NextResponse.json(
-				{ status: "error", message: "Unauthorized" },
-				{ status: 401 }
-			);
-		}
+		await requireAuthToken();
 
 		const { searchParams } = new URL(request.url);
 		const noPengajuan = searchParams.get("no_pengajuan");
-
 		if (!noPengajuan) {
-			return NextResponse.json(
-				{ status: "error", message: "No pengajuan tidak ditemukan" },
-				{ status: 400 }
-			);
+			return leaveError("No pengajuan tidak ditemukan");
 		}
 
-		// Cek apakah pengajuan cuti milik user yang login
-		const pegawai = await selectFirst({
-			table: "pegawai",
-			where: {
-				id: user.id,
-			},
-			columns: ["nik"],
-		});
-
-		// Cek status pengajuan
-		const cuti = await selectFirst({
-			table: "pengajuan_cuti",
-			where: {
-				no_pengajuan: noPengajuan,
-				nik: pegawai.nik,
-			},
-		});
-
-		if (!cuti) {
-			return NextResponse.json(
-				{ status: "error", message: "Pengajuan cuti tidak ditemukan" },
-				{ status: 404 }
-			);
-		}
-
-		if (cuti.status === "Disetujui") {
-			return NextResponse.json(
-				{
-					status: "error",
-					message: "Pengajuan cuti yang sudah disetujui tidak dapat dihapus",
-				},
-				{ status: 400 }
-			);
-		}
-
-		await delete_({
-			table: "pengajuan_cuti",
-			where: {
-				no_pengajuan: noPengajuan,
-				nik: pegawai.nik,
-			},
+		const gqlData = await gqlServer(DELETE_CUTI_MUTATION, {
+			no_pengajuan: noPengajuan,
 		});
 
 		return NextResponse.json({
 			status: "success",
-			message: "Pengajuan cuti berhasil dihapus",
+			message: gqlData?.deleteCuti?.message || "Pengajuan cuti berhasil dihapus",
 		});
 	} catch (error) {
-		console.error("[API] Error deleting cuti:", error);
-		return NextResponse.json(
-			{
-				status: "error",
-				message: "Gagal menghapus pengajuan cuti",
-				error: process.env.NODE_ENV === "development" ? error.stack : undefined,
-			},
-			{ status: 500 }
+		return handleLeaveError(
+			error,
+			"[API] Error deleting cuti",
+			"Gagal menghapus pengajuan cuti"
 		);
 	}
 }
