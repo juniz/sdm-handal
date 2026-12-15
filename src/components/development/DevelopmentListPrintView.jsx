@@ -102,7 +102,7 @@ export default function DevelopmentListPrintView({
 								BIDANG KEDOKTERAN DAN KESEHATAN
 							</h3>
 							<h1 className="text-sm font-black tracking-wide text-black uppercase leading-tight mt-0.5">
-								RUMAH SAKIT BHAYANGKARA TK. III NGANJUK
+								RUMAH SAKIT BHAYANGKARA TK III NGANJUK
 							</h1>
 						</div>
 					</div>
