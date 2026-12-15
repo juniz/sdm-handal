@@ -3,10 +3,13 @@ import { cookies } from "next/headers";
 import { GQL_ENDPOINT } from "./gql-endpoint.js";
 
 export class GqlServerError extends Error {
-	constructor(message, status) {
+	constructor(message, status, retryAfterSeconds) {
 		super(message);
 		this.name = "GqlServerError";
 		this.status = status;
+		if (retryAfterSeconds !== undefined) {
+			this.retryAfterSeconds = retryAfterSeconds;
+		}
 	}
 }
 
@@ -22,30 +25,63 @@ export async function requireAuthToken() {
 	return token;
 }
 
+/**
+ * Read auth_token cookie if present, otherwise return null.
+ */
+export async function getOptionalAuthToken() {
+	const cookieStore = await cookies();
+	return cookieStore.get("auth_token")?.value || null;
+}
+
+/**
+ * Extract client IP from x-forwarded-for (first entry) or x-real-ip.
+ */
+export function getClientIp(request) {
+	const forwardedFor = request?.headers?.get?.("x-forwarded-for");
+	const firstForwarded = forwardedFor ? forwardedFor.split(",")[0].trim() : "";
+	if (firstForwarded) return firstForwarded;
+	const realIp = request?.headers?.get?.("x-real-ip")?.trim();
+	return realIp || null;
+}
+
 function extractErrorMessage(orig, msg, fallback) {
 	return Array.isArray(orig?.message)
 		? String(orig.message[0] || fallback)
 		: String(orig?.message || msg || fallback);
 }
 
-/**
- * Execute an authenticated server-side GraphQL request using auth_token cookie.
- */
-export async function gqlServer(query, variables = {}) {
-	const token = await requireAuthToken();
+function parseRetryAfter(first, res) {
+	const extVal = Number(first?.extensions?.retryAfterSeconds);
+	if (Number.isFinite(extVal) && extVal > 0) return extVal;
+	const headerVal = Number(res?.headers?.get?.("retry-after"));
+	if (Number.isFinite(headerVal) && headerVal > 0) return headerVal;
+	return 60;
+}
+
+async function executeGql({
+	query,
+	variables = {},
+	token = null,
+	headers = {},
+	preserveAuthMessage = false,
+}) {
+	const requestHeaders = {
+		"Content-Type": "application/json",
+		...headers,
+	};
+	if (token) {
+		requestHeaders.Authorization = `Bearer ${token}`;
+	}
 
 	const res = await fetch(GQL_ENDPOINT, {
 		method: "POST",
-		headers: {
-			"Content-Type": "application/json",
-			Authorization: `Bearer ${token}`,
-		},
+		headers: requestHeaders,
 		body: JSON.stringify({ query, variables }),
 	});
 
 	const json = await res.json().catch(() => null);
 
-	if (res.status === 401) {
+	if (res.status === 401 && !preserveAuthMessage) {
 		throw new GqlServerError("Unauthorized", 401);
 	}
 
@@ -56,12 +92,29 @@ export async function gqlServer(query, variables = {}) {
 		const origStatus = orig?.statusCode ?? first?.extensions?.status;
 		const msg = String(first?.message || "");
 
+		if (code === "TOO_MANY_REQUESTS" || origStatus === 429 || res.status === 429) {
+			throw new GqlServerError(
+				extractErrorMessage(
+					orig,
+					msg,
+					"Terlalu banyak percobaan. Silakan coba lagi nanti."
+				),
+				429,
+				parseRetryAfter(first, res)
+			);
+		}
+
 		if (
 			code === "UNAUTHENTICATED" ||
 			origStatus === 401 ||
 			/unauthorized/i.test(msg)
 		) {
-			throw new GqlServerError("Unauthorized", 401);
+			throw new GqlServerError(
+				preserveAuthMessage
+					? extractErrorMessage(orig, msg, "Unauthorized")
+					: "Unauthorized",
+				401
+			);
 		}
 
 		if (
@@ -112,6 +165,16 @@ export async function gqlServer(query, variables = {}) {
 	}
 
 	if (!res.ok) {
+		if (res.status === 401) {
+			throw new GqlServerError("Unauthorized", 401);
+		}
+		if (res.status === 429) {
+			throw new GqlServerError(
+				"Terlalu banyak percobaan. Silakan coba lagi nanti.",
+				429,
+				parseRetryAfter(null, res)
+			);
+		}
 		if (res.status === 400) {
 			throw new GqlServerError("Permintaan tidak valid", 400);
 		}
@@ -128,6 +191,27 @@ export async function gqlServer(query, variables = {}) {
 	}
 
 	return json?.data;
+}
+
+/**
+ * Execute an authenticated server-side GraphQL request using auth_token cookie.
+ */
+export async function gqlServer(query, variables = {}) {
+	const token = await requireAuthToken();
+	return executeGql({ query, variables, token });
+}
+
+/**
+ * Execute a public or optional-auth server-side GraphQL request.
+ */
+export async function gqlPublic(query, variables = {}, options = {}) {
+	return executeGql({
+		query,
+		variables,
+		token: options.token || null,
+		headers: options.headers,
+		preserveAuthMessage: options.preserveAuthMessage ?? true,
+	});
 }
 
 /**

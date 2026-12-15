@@ -1,108 +1,86 @@
 import { NextResponse } from "next/server";
-import { jwtVerify } from "jose";
-import { cookies } from "next/headers";
-import { rawQuery } from "@/lib/db-helper";
+import { gqlServer } from "@/lib/gql-server";
+import { handleRouteError, toInt } from "@/lib/pegawai-proxy";
 
-const JWT_SECRET = process.env.JWT_SECRET || "your-secret-key";
+const SECURITY_LOGS_QUERY = `
+	query SecurityLogs($filter: SecurityLogsFilterInput) {
+		securityLogs(filter: $filter) {
+			success
+			data {
+				id
+				id_pegawai
+				tanggal
+				action_type
+				confidence_level
+				risk_level
+				warnings
+				gps_accuracy
+				latitude
+				longitude
+				device_info
+				created_at
+				updated_at
+				nama
+				departemen
+			}
+			pagination {
+				total
+				limit
+				offset
+				hasMore
+			}
+		}
+	}
+`;
+
+const SECURITY_ERROR_OPTIONS = {
+	unauthorizedBody: { error: "Unauthorized" },
+	forbiddenBody: (msg) => ({ error: msg }),
+};
 
 export async function GET(request) {
 	try {
-		const cookieStore = await cookies();
-		const token = await cookieStore.get("auth_token")?.value;
-
-		if (!token) {
-			return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-		}
-
-		const verified = await jwtVerify(
-			token,
-			new TextEncoder().encode(JWT_SECRET)
-		);
-
-		// Check if user is admin or IT department
-		const userId = verified.payload.id;
-		const userCheck = await rawQuery(
-			"SELECT departemen FROM pegawai WHERE id = ?",
-			[userId]
-		);
-
-		if (!userCheck[0] || userCheck[0].departemen !== "IT") {
-			return NextResponse.json(
-				{ error: "Access denied. IT department only." },
-				{ status: 403 }
-			);
-		}
-
-		// Get query parameters
 		const { searchParams } = new URL(request.url);
-		const date =
-			searchParams.get("date") || new Date().toISOString().split("T")[0];
-		const riskFilter = searchParams.get("risk") || "ALL";
-		const searchEmployee = searchParams.get("search") || "";
-		const limit = parseInt(searchParams.get("limit")) || 50;
-		const offset = parseInt(searchParams.get("offset")) || 0;
+		const date = searchParams.get("date")?.trim();
+		const risk = searchParams.get("risk")?.trim().toUpperCase();
+		const search = searchParams.get("search")?.trim();
+		const limit = toInt(searchParams.get("limit"));
+		const offset = toInt(searchParams.get("offset"));
+		const page = toInt(searchParams.get("page"));
+		const sortOrder = searchParams.get("sortOrder")?.trim().toUpperCase();
 
-		// Build dynamic query
-		let whereConditions = ["DATE(sl.created_at) = ?"];
-		let queryParams = [date];
+		const filter = {
+			...(date ? { date } : {}),
+			...(risk ? { risk } : {}),
+			...(search ? { search } : {}),
+			...(limit !== undefined ? { limit } : {}),
+			...(offset !== undefined ? { offset } : {}),
+			...(page !== undefined ? { page } : {}),
+			...(sortOrder ? { sortOrder } : {}),
+		};
 
-		// Risk level filter
-		if (riskFilter !== "ALL") {
-			whereConditions.push("sl.risk_level = ?");
-			queryParams.push(riskFilter);
-		}
-
-		// Employee search
-		if (searchEmployee) {
-			whereConditions.push("(sl.id_pegawai LIKE ? OR p.nama LIKE ?)");
-			queryParams.push(`%${searchEmployee}%`, `%${searchEmployee}%`);
-		}
-
-		const whereClause = whereConditions.join(" AND ");
-
-		// Main query to get security logs
-		const query = `
-			SELECT 
-				sl.*,
-				p.nama,
-				p.departemen
-			FROM security_logs sl
-			LEFT JOIN pegawai p ON sl.id_pegawai = p.id
-			WHERE ${whereClause}
-			ORDER BY sl.created_at DESC
-			LIMIT ? OFFSET ?
-		`;
-
-		queryParams.push(limit, offset);
-
-		const securityLogs = await rawQuery(query, queryParams);
-
-		// Count total records for pagination
-		const countQuery = `
-			SELECT COUNT(*) as total
-			FROM security_logs sl
-			LEFT JOIN pegawai p ON sl.id_pegawai = p.id
-			WHERE ${whereClause}
-		`;
-
-		const countResult = await rawQuery(countQuery, queryParams.slice(0, -2)); // Remove limit and offset
-		const total = countResult[0]?.total || 0;
+		const gqlData = await gqlServer(
+			SECURITY_LOGS_QUERY,
+			Object.keys(filter).length > 0 ? { filter } : {}
+		);
+		const result = gqlData?.securityLogs;
 
 		return NextResponse.json({
-			success: true,
-			data: securityLogs,
-			pagination: {
-				total,
-				limit,
-				offset,
-				hasMore: offset + limit < total,
+			success: Boolean(result?.success ?? true),
+			data: result?.data || [],
+			pagination: result?.pagination || {
+				total: 0,
+				limit: limit ?? 50,
+				offset: offset ?? 0,
+				hasMore: false,
 			},
 		});
 	} catch (error) {
-		console.error("Error fetching security logs:", error);
-		return NextResponse.json(
-			{ message: "Terjadi kesalahan saat mengambil data security logs" },
-			{ status: 500 }
+		return handleRouteError(
+			error,
+			"Error fetching security logs",
+			"Terjadi kesalahan saat mengambil data security logs",
+			SECURITY_ERROR_OPTIONS
 		);
 	}
 }
