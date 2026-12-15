@@ -1,195 +1,188 @@
 import { NextResponse } from "next/server";
-import { select, rawQuery, withTransaction, transactionHelpers, update } from "@/lib/db-helper";
-import moment from "moment-timezone";
+import { gqlServer, requireAuthToken } from "@/lib/gql-server";
+import { handleErrorJson, parseJsonBody, toInt } from "@/lib/absensi-proxy";
 
-// Retrieve list of loans & requests
+const LOAN_FIELDS = `
+	id
+	asset_id
+	pegawai_id
+	jenis_aset_diminta
+	departemen_id
+	tanggal_pinjam
+	tenggat_pengembalian
+	tanggal_kembali
+	tujuan_peminjaman
+	kondisi_keluar
+	kondisi_kembali
+	status_peminjaman
+	alasan_penolakan
+	created_by
+	received_by
+	created_at
+	updated_at
+	asset_nama
+	serial_id
+	jenis
+	pegawai_nama
+	jabatan
+	departemen_nama
+`;
+
+const MY_IT_ASSET_LOANS_QUERY = `
+	query MyItAssetLoans($filter: MyItAssetLoansFilterInput) {
+		myItAssetLoans(filter: $filter) {
+			${LOAN_FIELDS}
+		}
+	}
+`;
+
+const IT_ASSET_LOANS_QUERY = `
+	query ItAssetLoans($filter: ItAssetLoansFilterInput) {
+		itAssetLoans(filter: $filter) {
+			${LOAN_FIELDS}
+		}
+	}
+`;
+
+const CREATE_MY_IT_ASSET_LOAN_MUTATION = `
+	mutation CreateMyItAssetLoan($input: CreateMyItAssetLoanInput!) {
+		createMyItAssetLoan(input: $input) {
+			success
+			id
+		}
+	}
+`;
+
+const PROCESS_IT_ASSET_LOAN_MUTATION = `
+	mutation ProcessItAssetLoan($input: ProcessItAssetLoanInput!) {
+		processItAssetLoan(input: $input) {
+			success
+		}
+	}
+`;
+
 export async function GET(request) {
-    try {
-        const { searchParams } = new URL(request.url);
-        const status = searchParams.get('status') || ''; // 'Aktif', 'Menunggu Approval', dll
-        const pegawaiId = searchParams.get('pegawai_id') || ''; 
+	try {
+		await requireAuthToken();
 
-        let queryStr = `
-            SELECT 
-                l.*, 
-                a.nama as asset_nama, 
-                a.serial_id,
-                a.jenis,
-                p.nama as pegawai_nama,
-                p.jbtn as jabatan,
-                d.nama as departemen_nama
-            FROM it_asset_loans l
-            LEFT JOIN it_assets a ON l.asset_id = a.id
-            LEFT JOIN pegawai p ON l.pegawai_id = p.id
-            LEFT JOIN departemen d ON l.departemen_id = d.dep_id
-            WHERE 1=1
-        `;
-        const params = [];
+		const { searchParams } = new URL(request.url);
+		const status = searchParams.get("status") || "";
+		const pegawaiIdParam = searchParams.get("pegawai_id");
 
-        if (status && status !== 'All') {
-            queryStr += ` AND l.status_peminjaman = ?`;
-            params.push(status);
-        }
-        
-        if (pegawaiId) {
-            queryStr += ` AND l.pegawai_id = ?`;
-            params.push(pegawaiId);
-        }
+		const filter = {};
+		if (status && status !== "All") {
+			filter.status = status;
+		}
 
-        queryStr += ` ORDER BY l.created_at DESC, l.tanggal_pinjam DESC`;
+		// Jika ada pegawai_id, arahkan ke jalur self-service dan abaikan nilai pegawai_id (backend memakai JWT).
+		if (pegawaiIdParam) {
+			const gqlData = await gqlServer(MY_IT_ASSET_LOANS_QUERY, { filter });
+			return NextResponse.json(gqlData?.myItAssetLoans || []);
+		}
 
-        const data = await rawQuery(queryStr, params);
-        return NextResponse.json(data);
-    } catch (error) {
-        console.error("GET IT Asset Loans Error:", error);
-        return NextResponse.json({ error: error.message }, { status: 500 });
-    }
+		const gqlData = await gqlServer(IT_ASSET_LOANS_QUERY, { filter });
+		return NextResponse.json(gqlData?.itAssetLoans || []);
+	} catch (error) {
+		return handleErrorJson(
+			error,
+			"GET IT Asset Loans Error",
+			"Gagal mengambil data peminjaman aset IT"
+		);
+	}
 }
 
-// Create a new loan REQUEST (Pengajuan)
 export async function POST(request) {
-    try {
-        const body = await request.json();
-        const tz = "Asia/Jakarta";
-        const now = moment().tz(tz).format("YYYY-MM-DD HH:mm:ss");
+	try {
+		await requireAuthToken();
 
-        if (!body.pegawai_id || !body.jenis_aset_diminta) {
-            return NextResponse.json({ error: "Pegawai dan Jenis Aset wajib diisi" }, { status: 400 });
-        }
+		const body = await parseJsonBody(request);
+		const jenisAsetDiminta =
+			typeof body?.jenis_aset_diminta === "string"
+				? body.jenis_aset_diminta.trim()
+				: "";
 
-        const newLoanId = await withTransaction(async (transaction) => {
-            // Insert pengajuan (tanpa asset_id dulu)
-            const insertResult = await transactionHelpers.insert(transaction, {
-                table: "it_asset_loans",
-                data: {
-                    asset_id: null,
-                    jenis_aset_diminta: body.jenis_aset_diminta,
-                    pegawai_id: body.pegawai_id,
-                    departemen_id: body.departemen_id || null,
-                    tanggal_pinjam: body.tanggal_pinjam || now, 
-                    tenggat_pengembalian: body.tenggat_pengembalian || null,
-                    tujuan_peminjaman: body.tujuan_peminjaman || null,
-                    status_peminjaman: 'Menunggu Approval',
-                    created_by: body.user_id || body.pegawai_id, // By pegawai ybs
-                    created_at: now
-                }
-            });
+		if (!jenisAsetDiminta) {
+			return NextResponse.json(
+				{ error: "Jenis Aset wajib diisi" },
+				{ status: 400 }
+			);
+		}
 
-            return insertResult.insertId;
-        });
+		const input = { jenis_aset_diminta: jenisAsetDiminta };
+		if (body.tujuan_peminjaman) {
+			input.tujuan_peminjaman = String(body.tujuan_peminjaman);
+		}
+		if (body.tenggat_pengembalian) {
+			input.tenggat_pengembalian = String(body.tenggat_pengembalian);
+		}
+		if (body.tanggal_pinjam) {
+			input.tanggal_pinjam = String(body.tanggal_pinjam);
+		}
 
-        return NextResponse.json({ success: true, id: newLoanId }, { status: 201 });
-    } catch (error) {
-        console.error("POST IT Asset Loan Error:", error);
-        return NextResponse.json({ error: error.message }, { status: 500 });
-    }
+		const gqlData = await gqlServer(CREATE_MY_IT_ASSET_LOAN_MUTATION, { input });
+		return NextResponse.json(
+			{ success: true, id: gqlData?.createMyItAssetLoan?.id },
+			{ status: 201 }
+		);
+	} catch (error) {
+		return handleErrorJson(
+			error,
+			"POST IT Asset Loan Error",
+			"Gagal mengajukan peminjaman aset IT"
+		);
+	}
 }
 
-// Manage Asset Requests (Approve / Reject / Return)
 export async function PUT(request) {
-    try {
-        const body = await request.json();
-        const { action, loan_id, asset_id, user_id, kondisi_kembali, status_aset_baru, alasan_penolakan, kondisi_keluar } = body;
-        const tz = "Asia/Jakarta";
-        const now = moment().tz(tz).format("YYYY-MM-DD HH:mm:ss");
+	try {
+		await requireAuthToken();
 
-        if (!loan_id || !action) {
-             return NextResponse.json({ error: "Missing loan_id or action" }, { status: 400 });
-        }
+		const body = await parseJsonBody(request);
+		const loanId = toInt(body?.loan_id);
+		const action = typeof body?.action === "string" ? body.action.trim() : "";
 
-        await withTransaction(async (transaction) => {
-            
-            if (action === 'APPROVE') {
-                if (!asset_id) throw new Error("Approval harus menyertakan unit/asset fisik.");
-                
-                // 1. Assign Asset & Update status pengajuan jadi Aktif
-                await transactionHelpers.update(transaction, {
-                    table: "it_asset_loans",
-                    data: {
-                        asset_id: asset_id,
-                        status_peminjaman: 'Aktif',
-                        kondisi_keluar: kondisi_keluar || 'Baik',
-                        created_by: user_id || null, // Di-Acc oleh IT
-                        updated_at: now
-                    },
-                    where: { id: loan_id }
-                });
+		if (!loanId || !action) {
+			return NextResponse.json(
+				{ error: "Missing loan_id or action" },
+				{ status: 400 }
+			);
+		}
 
-                // 2. Ubah status Asset Master jadi "Dipinjam"
-                await transactionHelpers.update(transaction, {
-                    table: "it_assets",
-                    data: {
-                        status: 'Dipinjam',
-                        updated_at: now
-                    },
-                    where: { id: asset_id }
-                });
+		const input = { action, loan_id: loanId };
+		const hasAssetId =
+			body.asset_id !== undefined &&
+			body.asset_id !== null &&
+			body.asset_id !== "";
+		if (hasAssetId) {
+			const assetId = toInt(body.asset_id);
+			if (!assetId) {
+				return NextResponse.json(
+					{ error: "Asset ID tidak valid" },
+					{ status: 400 }
+				);
+			}
+			input.asset_id = assetId;
+		}
+		if (body.kondisi_keluar) {
+			input.kondisi_keluar = String(body.kondisi_keluar);
+		}
+		if (body.alasan_penolakan !== undefined && body.alasan_penolakan !== null) {
+			input.alasan_penolakan = String(body.alasan_penolakan);
+		}
+		if (body.kondisi_kembali) {
+			input.kondisi_kembali = String(body.kondisi_kembali);
+		}
+		if (body.status_aset_baru) {
+			input.status_aset_baru = String(body.status_aset_baru);
+		}
 
-                // 3. Catat di Log
-                await transactionHelpers.insert(transaction, {
-                    table: "it_asset_logs",
-                    data: {
-                        asset_id: asset_id,
-                        action_type: 'LOANED',
-                        description: `Approval Peminjaman Aset. Tiket #${loan_id}`,
-                        changed_by: user_id || null, 
-                        created_at: now
-                    }
-                });
-
-            } else if (action === 'REJECT') {
-                await transactionHelpers.update(transaction, {
-                    table: "it_asset_loans",
-                    data: {
-                        status_peminjaman: 'Ditolak',
-                        alasan_penolakan: alasan_penolakan || 'Tidak memenuhi kriteria / Stok Kosong',
-                        updated_at: now
-                    },
-                    where: { id: loan_id }
-                });
-
-            } else if (action === 'RETURN') {
-                if (!asset_id || !kondisi_kembali || !status_aset_baru) throw new Error("Missing return params");
-                
-                await transactionHelpers.update(transaction, {
-                    table: "it_asset_loans",
-                    data: {
-                        tanggal_kembali: now,
-                        kondisi_kembali: kondisi_kembali,
-                        status_peminjaman: 'Dikembalikan',
-                        received_by: user_id || null,
-                        updated_at: now
-                    },
-                    where: { id: loan_id }
-                });
-
-                await transactionHelpers.update(transaction, {
-                    table: "it_assets",
-                    data: {
-                        status: status_aset_baru, 
-                        kondisi: kondisi_kembali.includes("Rusak") ? kondisi_kembali : 'Baik',
-                        lokasi_departemen_id: null,
-                        updated_at: now
-                    },
-                    where: { id: asset_id }
-                });
-
-                 await transactionHelpers.insert(transaction, {
-                    table: "it_asset_logs",
-                    data: {
-                        asset_id: asset_id,
-                        action_type: 'RETURNED',
-                        description: `Aset dikembalikan. Kondisi: ${kondisi_kembali}. Status kini: ${status_aset_baru}`,
-                        changed_by: user_id || null, 
-                        created_at: now
-                    }
-                });
-            }
-        });
-
-        return NextResponse.json({ success: true }, { status: 200 });
-    } catch (error) {
-        console.error("PUT IT Asset Return/Approve Error:", error);
-        return NextResponse.json({ error: error.message }, { status: 500 });
-    }
+		await gqlServer(PROCESS_IT_ASSET_LOAN_MUTATION, { input });
+		return NextResponse.json({ success: true }, { status: 200 });
+	} catch (error) {
+		return handleErrorJson(
+			error,
+			"PUT IT Asset Return/Approve Error",
+			"Gagal memproses peminjaman aset IT"
+		);
+	}
 }

@@ -1,168 +1,201 @@
 import { NextResponse } from "next/server";
-import { select, rawQuery, withTransaction, transactionHelpers, update } from "@/lib/db-helper";
+import { gqlServer, requireAuthToken } from "@/lib/gql-server";
+import { handleErrorJson, parseJsonBody, toInt } from "@/lib/absensi-proxy";
 
-// Get List of IT Assets
+const IT_ASSETS_QUERY = `
+	query ItAssets($filter: ItAssetFilterInput) {
+		itAssets(filter: $filter) {
+			id
+			serial_id
+			nama
+			jenis
+			vendor
+			tanggal_beli
+			garansi_berakhir
+			status
+			kondisi
+			lokasi_departemen_id
+			nama_departemen
+			created_at
+			updated_at
+		}
+	}
+`;
+
+const CREATE_IT_ASSET_MUTATION = `
+	mutation CreateItAsset($input: CreateItAssetInput!) {
+		createItAsset(input: $input) {
+			success
+			id
+		}
+	}
+`;
+
+const UPDATE_IT_ASSET_MUTATION = `
+	mutation UpdateItAsset($input: UpdateItAssetInput!) {
+		updateItAsset(input: $input) {
+			success
+		}
+	}
+`;
+
+const DELETE_IT_ASSET_MUTATION = `
+	mutation DeleteItAsset($id: Int!) {
+		deleteItAsset(id: $id) {
+			success
+		}
+	}
+`;
+
 export async function GET(request) {
 	try {
-        const { searchParams } = new URL(request.url);
-        const search = searchParams.get('search') || '';
-        const status = searchParams.get('status') || '';
+		await requireAuthToken();
 
-        let queryStr = `
-            SELECT a.*, d.nama as nama_departemen
-            FROM it_assets a
-            LEFT JOIN departemen d ON a.lokasi_departemen_id = d.dep_id
-            WHERE 1=1
-        `;
-        const params = [];
+		const { searchParams } = new URL(request.url);
+		const search = searchParams.get("search") || "";
+		const status = searchParams.get("status") || "";
 
-        if (search) {
-            queryStr += ` AND (a.nama LIKE ? OR a.serial_id LIKE ? OR a.jenis LIKE ?)`;
-            params.push(`%${search}%`, `%${search}%`, `%${search}%`);
-        }
-        
-        if (status && status !== 'All') {
-            queryStr += ` AND a.status = ?`;
-            params.push(status);
-        }
+		const filter = {};
+		if (search) filter.search = search;
+		if (status && status !== "All") filter.status = status;
 
-        queryStr += ` ORDER BY a.created_at DESC`;
-
-		const data = await rawQuery(queryStr, params);
-		return NextResponse.json(data);
+		const gqlData = await gqlServer(IT_ASSETS_QUERY, { filter });
+		return NextResponse.json(gqlData?.itAssets || []);
 	} catch (error) {
-		console.error("GET IT Assets API Error:", error);
-		return NextResponse.json({ error: error.message }, { status: 500 });
+		return handleErrorJson(
+			error,
+			"GET IT Assets API Error",
+			"Gagal mengambil data aset IT"
+		);
 	}
 }
 
-// Create new IT Asset
 export async function POST(request) {
-    try {
-        const body = await request.json();
-        
-        // 1. Validasi input
-        if (!body.nama || !body.jenis) {
-            return NextResponse.json({ error: "Nama dan Jenis barang wajib diisi" }, { status: 400 });
-        }
+	try {
+		await requireAuthToken();
 
-        const newAssetId = await withTransaction(async (transaction) => {
-            // A. Insert asset utama
-            const assetData = {
-                nama: body.nama,
-                serial_id: body.serial_id || null,
-                jenis: body.jenis,
-                vendor: body.vendor || null,
-                status: body.status || 'Tersedia',
-                kondisi: body.kondisi || 'Baik',
-                lokasi_departemen_id: body.lokasi_departemen_id || null,
-            };
+		const body = await parseJsonBody(request);
+		const nama = typeof body?.nama === "string" ? body.nama.trim() : "";
+		const jenis = typeof body?.jenis === "string" ? body.jenis.trim() : "";
+		if (!nama || !jenis) {
+			return NextResponse.json(
+				{ error: "Nama dan Jenis barang wajib diisi" },
+				{ status: 400 }
+			);
+		}
 
-            // Parse tanggal jika ada
-            if (body.tanggal_beli) assetData.tanggal_beli = body.tanggal_beli;
-            if (body.garansi_berakhir) assetData.garansi_berakhir = body.garansi_berakhir;
+		const input = {
+			nama,
+			jenis,
+			status: body.status || "Tersedia",
+			kondisi: body.kondisi || "Baik",
+		};
+		if (body.serial_id) input.serial_id = String(body.serial_id);
+		if (body.vendor) input.vendor = String(body.vendor);
+		if (body.lokasi_departemen_id) {
+			input.lokasi_departemen_id = String(body.lokasi_departemen_id);
+		}
+		if (body.tanggal_beli) input.tanggal_beli = String(body.tanggal_beli);
+		if (body.garansi_berakhir) {
+			input.garansi_berakhir = String(body.garansi_berakhir);
+		}
 
-            const insertResult = await transactionHelpers.insert(transaction, {
-                table: "it_assets",
-                data: assetData
-            });
-
-            const insertedId = insertResult.insertId;
-
-            // B. Catat di Audit Log
-            await transactionHelpers.insert(transaction, {
-                table: "it_asset_logs",
-                data: {
-                    asset_id: insertedId,
-                    action_type: 'CREATED',
-                    description: `Aset baru diregistrasi: ${body.nama} (${body.jenis})`,
-                    changed_by: body.user_id || null // IDEALNYA diamil dari user session token
-                }
-            });
-
-            return insertedId;
-        });
-
-        return NextResponse.json({ success: true, id: newAssetId }, { status: 201 });
-    } catch (error) {
-        console.error("POST IT Assets API Error:", error);
-        return NextResponse.json({ error: error.message }, { status: 500 });
-    }
+		const gqlData = await gqlServer(CREATE_IT_ASSET_MUTATION, { input });
+		return NextResponse.json(
+			{ success: true, id: gqlData?.createItAsset?.id },
+			{ status: 201 }
+		);
+	} catch (error) {
+		return handleErrorJson(
+			error,
+			"POST IT Assets API Error",
+			"Gagal menambahkan aset IT"
+		);
+	}
 }
 
-// Update existing IT Asset
 export async function PUT(request) {
-    try {
-        const body = await request.json();
-        const { id, ...updateData } = body;
+	try {
+		await requireAuthToken();
 
-        if (!id) {
-            return NextResponse.json({ error: "Asset ID is required" }, { status: 400 });
-        }
+		const body = await parseJsonBody(request);
+		const id = toInt(body?.id);
+		if (!id) {
+			return NextResponse.json(
+				{ error: "Asset ID is required" },
+				{ status: 400 }
+			);
+		}
 
-        await withTransaction(async (transaction) => {
-            // A. Update asset
-            await transactionHelpers.update(transaction, {
-                table: "it_assets",
-                data: {
-                    nama: updateData.nama,
-                    serial_id: updateData.serial_id || null,
-                    jenis: updateData.jenis,
-                    vendor: updateData.vendor || null,
-                    status: updateData.status,
-                    kondisi: updateData.kondisi,
-                    lokasi_departemen_id: updateData.lokasi_departemen_id || null,
-                    tanggal_beli: updateData.tanggal_beli || null,
-                    garansi_berakhir: updateData.garansi_berakhir || null
-                },
-                where: { id: id }
-            });
+		const nama = typeof body?.nama === "string" ? body.nama.trim() : "";
+		const jenis = typeof body?.jenis === "string" ? body.jenis.trim() : "";
+		if (!nama || !jenis) {
+			return NextResponse.json(
+				{ error: "Nama dan Jenis barang wajib diisi" },
+				{ status: 400 }
+			);
+		}
+		if (!body?.status) {
+			return NextResponse.json(
+				{ error: "Status aset wajib diisi" },
+				{ status: 400 }
+			);
+		}
+		if (!body?.kondisi) {
+			return NextResponse.json(
+				{ error: "Kondisi aset wajib diisi" },
+				{ status: 400 }
+			);
+		}
 
-            // B. Catat di Audit Log
-            await transactionHelpers.insert(transaction, {
-                table: "it_asset_logs",
-                data: {
-                    asset_id: id,
-                    action_type: 'STATUS_CHANGE',
-                    description: `Data aset diperbarui: ${updateData.nama}. Status: ${updateData.status}`,
-                    changed_by: updateData.user_id || null
-                }
-            });
-        });
+		const input = {
+			id,
+			nama,
+			jenis,
+			status: String(body.status),
+			kondisi: String(body.kondisi),
+			serial_id: body.serial_id ? String(body.serial_id) : null,
+			vendor: body.vendor ? String(body.vendor) : null,
+			lokasi_departemen_id: body.lokasi_departemen_id
+				? String(body.lokasi_departemen_id)
+				: null,
+			tanggal_beli: body.tanggal_beli ? String(body.tanggal_beli) : null,
+			garansi_berakhir: body.garansi_berakhir
+				? String(body.garansi_berakhir)
+				: null,
+		};
 
-        return NextResponse.json({ success: true });
-    } catch (error) {
-        console.error("PUT IT Assets API Error:", error);
-        return NextResponse.json({ error: error.message }, { status: 500 });
-    }
+		await gqlServer(UPDATE_IT_ASSET_MUTATION, { input });
+		return NextResponse.json({ success: true });
+	} catch (error) {
+		return handleErrorJson(
+			error,
+			"PUT IT Assets API Error",
+			"Gagal memperbarui aset IT"
+		);
+	}
 }
 
-// Delete IT Asset
 export async function DELETE(request) {
-    try {
-        const { searchParams } = new URL(request.url);
-        const id = searchParams.get('id');
+	try {
+		await requireAuthToken();
 
-        if (!id) {
-            return NextResponse.json({ error: "Asset ID is required" }, { status: 400 });
-        }
+		const { searchParams } = new URL(request.url);
+		const id = toInt(searchParams.get("id"));
+		if (!id) {
+			return NextResponse.json(
+				{ error: "Asset ID is required" },
+				{ status: 400 }
+			);
+		}
 
-        await withTransaction(async (transaction) => {
-            // Check for active loans first? Usually cascading delete or check
-            // For now, let's assume we can delete, but it's better to hide/archive
-            
-            // Delete from logs first if no cascade
-            // For now, we'll just delete from assets
-             await transactionHelpers.delete(transaction, {
-                table: "it_assets",
-                where: { id: id }
-            });
-        });
-
-        return NextResponse.json({ success: true });
-    } catch (error) {
-        console.error("DELETE IT Assets API Error:", error);
-        return NextResponse.json({ error: error.message }, { status: 500 });
-    }
+		await gqlServer(DELETE_IT_ASSET_MUTATION, { id });
+		return NextResponse.json({ success: true });
+	} catch (error) {
+		return handleErrorJson(
+			error,
+			"DELETE IT Assets API Error",
+			"Gagal menghapus aset IT"
+		);
+	}
 }
-
