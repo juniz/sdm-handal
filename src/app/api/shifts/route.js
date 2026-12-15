@@ -1,53 +1,40 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { jwtVerify } from "jose";
-import { select } from "@/lib/db-helper";
+import { gqlServer, gqlErrorResponse } from "@/lib/gql-server";
 
-const JWT_SECRET = process.env.JWT_SECRET || "your-secret-key";
-
-export async function GET(request) {
+export async function GET() {
 	try {
-		const cookieStore = await cookies();
-		const token = cookieStore.get("auth_token")?.value;
-
-		if (!token) {
-			return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-		}
-
-		let verified;
-		try {
-			verified = await jwtVerify(token, new TextEncoder().encode(JWT_SECRET));
-		} catch (error) {
-			if (error.code === "ERR_JWT_EXPIRED") {
-				return NextResponse.json(
-					{
-						error: "Token kedaluwarsa, silakan login kembali",
-					},
-					{ status: 401 }
-				);
+		const data = await gqlServer(`
+			query GetMyShifts {
+				myShifts {
+					noId
+					depId
+					shift
+					jamMasuk
+					jamPulang
+				}
 			}
-			throw error;
-		}
+		`);
 
-		const departemen = verified.payload.departemen;
-
-		// Ambil data shift berdasarkan departemen
-		const shifts = await select({
-			table: "jam_jaga",
-			where: {
-				dep_id: departemen,
-			},
-		});
+		const shifts = (data?.myShifts || []).map((item) => ({
+			no_id: item.noId,
+			dep_id: item.depId,
+			shift: item.shift,
+			jam_masuk: item.jamMasuk,
+			jam_pulang: item.jamPulang,
+		}));
 
 		return NextResponse.json({
 			message: "Data shift berhasil diambil",
 			data: shifts,
 		});
 	} catch (error) {
-		console.error("Error fetching shifts:", error);
-		return NextResponse.json(
-			{ message: "Terjadi kesalahan saat mengambil data shift" },
-			{ status: 500 }
+		if (error?.status !== 401 && error?.status !== 400) {
+			console.error("Error fetching shifts:", error?.status || 500);
+		}
+		return gqlErrorResponse(
+			error,
+			"Terjadi kesalahan saat mengambil data shift",
+			{ unauthorizedBody: { error: "Unauthorized" } }
 		);
 	}
 }

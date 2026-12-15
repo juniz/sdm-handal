@@ -1,15 +1,10 @@
 import { NextResponse } from "next/server";
-import { rawQuery } from "@/lib/db-helper";
-import { getUser } from "@/lib/auth";
+import { gqlServer, gqlErrorResponse, requireAuthToken } from "@/lib/gql-server";
 
 // GET - Ambil data shift dari jam_jaga berdasarkan departemen
 export async function GET(request) {
 	try {
-		// Ambil data user dari JWT token
-		const user = await getUser();
-		if (!user) {
-			return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-		}
+		await requireAuthToken();
 
 		const { searchParams } = new URL(request.url);
 		const departemen = searchParams.get("departemen");
@@ -21,35 +16,30 @@ export async function GET(request) {
 			);
 		}
 
-		// Query untuk mengambil data shift berdasarkan departemen
-		const shiftData = await rawQuery(
+		const data = await gqlServer(
 			`
-			SELECT DISTINCT shift 
-			FROM jam_jaga 
-			WHERE dep_id = ?
-			ORDER BY 
-				CASE 
-					WHEN shift = 'Pagi' THEN 1
-					WHEN shift = 'Siang' THEN 2  
-					WHEN shift = 'Malam' THEN 3
-					ELSE 4
-				END
-		`,
-			[departemen]
+				query GetJamJagaShifts($departemen: String!) {
+					jamJagaShifts(departemen: $departemen) {
+						shift
+					}
+				}
+			`,
+			{ departemen }
 		);
 
 		return NextResponse.json({
 			status: 200,
 			message: "Data shift berhasil diambil",
-			data: shiftData,
+			data: data?.jamJagaShifts || [],
 		});
 	} catch (error) {
-		console.error("Error fetching shift data:", error);
-		return NextResponse.json(
-			{
-				message: "Terjadi kesalahan saat mengambil data shift",
-			},
-			{ status: 500 }
+		if (error?.status !== 401 && error?.status !== 400) {
+			console.error("Error fetching shift data:", error?.status || 500);
+		}
+		return gqlErrorResponse(
+			error,
+			"Terjadi kesalahan saat mengambil data shift",
+			{ unauthorizedBody: { error: "Unauthorized" } }
 		);
 	}
 }

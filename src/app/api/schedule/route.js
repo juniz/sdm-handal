@@ -1,157 +1,124 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { jwtVerify } from "jose";
-import moment from "moment";
-import { insert, update, selectFirst } from "@/lib/db-helper";
+import { gqlServer, gqlErrorResponse, requireAuthToken } from "@/lib/gql-server";
 
-const JWT_SECRET = process.env.JWT_SECRET || "your-secret-key";
+const SCHEDULE_TABLE_MAP = {
+	jadwal_pegawai: "JADWAL_PEGAWAI",
+	jadwal_tambahan: "JADWAL_TAMBAHAN",
+};
+
+const DAY_FIELDS = Array.from({ length: 31 }, (_, i) => `h${i + 1}`).join(" ");
 
 export async function POST(request) {
 	try {
-		const cookieStore = await cookies();
-		const token = cookieStore.get("auth_token")?.value;
+		await requireAuthToken();
 
-		if (!token) {
-			return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-		}
-
-		let verified;
+		let body;
 		try {
-			verified = await jwtVerify(token, new TextEncoder().encode(JWT_SECRET));
-		} catch (error) {
-			if (error.code === "ERR_JWT_EXPIRED") {
-				return NextResponse.json(
-					{
-						error: "Token kedaluwarsa, silakan login kembali",
-					},
-					{ status: 401 }
-				);
+			body = await request.json();
+		} catch {
+			return NextResponse.json(
+				{ message: "Payload tidak valid" },
+				{ status: 400 }
+			);
+		}
+
+		const { date, shift, table: tableParam = "jadwal_pegawai" } = body || {};
+		const table = SCHEDULE_TABLE_MAP[tableParam];
+		if (!table) {
+			return NextResponse.json(
+				{ message: "Tabel jadwal tidak valid" },
+				{ status: 400 }
+			);
+		}
+
+		if (!date || typeof date !== "string") {
+			return NextResponse.json(
+				{ message: "Tanggal tidak valid" },
+				{ status: 400 }
+			);
+		}
+
+		const data = await gqlServer(
+			`
+				mutation SaveMySchedule($input: SaveScheduleInput!) {
+					saveMySchedule(input: $input)
+				}
+			`,
+			{
+				input: {
+					date,
+					shift: shift != null ? String(shift) : null,
+					table,
+				},
 			}
-			throw error;
-		}
-
-		const idPegawai = verified.payload.id;
-		const { date, shift, table = "jadwal_pegawai" } = await request.json();
-
-		// Parse tanggal untuk mendapatkan tahun dan bulan
-		const momentDate = moment(date);
-		const tahun = momentDate.format("YYYY");
-		const bulan = momentDate.format("MM");
-		const tanggal = momentDate.format("D");
-		const columnName = `h${tanggal}`;
-
-		// Value to save: empty string represents off day in jadwal_pegawai ENUM
-		const shiftValue = !shift || shift === "L" ? "" : String(shift).trim();
-
-		// Buat object dengan semua kolom h1-h31 berisi empty string
-		const initialData = {};
-		for (let i = 1; i <= 31; i++) {
-			initialData[`h${i}`] = "";
-		}
-
-		// Cek apakah sudah ada jadwal untuk bulan ini
-		const existingSchedule = await selectFirst({
-			table,
-			where: {
-				id: idPegawai,
-				tahun,
-				bulan,
-			},
-		});
-
-		let result;
-		if (existingSchedule) {
-			// Update jadwal yang ada
-			result = await update({
-				table,
-				data: {
-					[columnName]: shiftValue,
-				},
-				where: {
-					id: idPegawai,
-					tahun,
-					bulan,
-				},
-			});
-		} else {
-			// Update nilai shift untuk kolom yang dipilih
-			initialData[columnName] = shiftValue;
-
-			// Buat jadwal baru dengan semua kolom
-			result = await insert({
-				table,
-				data: {
-					id: idPegawai,
-					tahun,
-					bulan,
-					...initialData,
-				},
-			});
-		}
+		);
 
 		return NextResponse.json({
 			message: "Jadwal berhasil disimpan",
-			data: result,
+			data: data?.saveMySchedule ?? true,
 		});
 	} catch (error) {
-		console.error("Error saving schedule:", error);
-		return NextResponse.json(
-			{ message: "Terjadi kesalahan saat menyimpan jadwal" },
-			{ status: 500 }
+		if (error?.status !== 401 && error?.status !== 400) {
+			console.error("Error saving schedule:", error?.status || 500);
+		}
+		return gqlErrorResponse(
+			error,
+			"Terjadi kesalahan saat menyimpan jadwal",
+			{ unauthorizedBody: { error: "Unauthorized" } }
 		);
 	}
 }
 
 export async function GET(request) {
 	try {
-		const cookieStore = await cookies();
-		const token = cookieStore.get("auth_token")?.value;
+		await requireAuthToken();
 
-		if (!token) {
-			return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-		}
-
-		let verified;
-		try {
-			verified = await jwtVerify(token, new TextEncoder().encode(JWT_SECRET));
-		} catch (error) {
-			if (error.code === "ERR_JWT_EXPIRED") {
-				return NextResponse.json(
-					{
-						error: "Token kedaluwarsa, silakan login kembali",
-					},
-					{ status: 401 }
-				);
-			}
-			throw error;
-		}
-
-		const idPegawai = verified.payload.id;
-
-		// Ambil tahun dan bulan dari query params
 		const { searchParams } = new URL(request.url);
 		const tahun = searchParams.get("tahun");
 		const bulan = searchParams.get("bulan");
-		const table = searchParams.get("table") || "jadwal_pegawai";
+		const tableParam = searchParams.get("table") || "jadwal_pegawai";
 
-		const result = await selectFirst({
-			table,
-			where: {
-				id: idPegawai,
-				tahun,
-				bulan,
-			},
-		});
+		const table = SCHEDULE_TABLE_MAP[tableParam];
+		if (!table) {
+			return NextResponse.json(
+				{ message: "Tabel jadwal tidak valid" },
+				{ status: 400 }
+			);
+		}
+
+		if (!tahun || !bulan) {
+			return NextResponse.json(
+				{ message: "Parameter tahun dan bulan diperlukan" },
+				{ status: 400 }
+			);
+		}
+
+		const data = await gqlServer(
+			`
+				query GetMySchedule($tahun: String!, $bulan: String!, $table: ScheduleTable!) {
+					mySchedule(tahun: $tahun, bulan: $bulan, table: $table) {
+						id
+						tahun
+						bulan
+						${DAY_FIELDS}
+					}
+				}
+			`,
+			{ tahun, bulan, table }
+		);
 
 		return NextResponse.json({
 			message: "Data jadwal berhasil diambil",
-			data: result || {},
+			data: data?.mySchedule || {},
 		});
 	} catch (error) {
-		console.error("Error fetching schedule:", error);
-		return NextResponse.json(
-			{ message: "Terjadi kesalahan saat mengambil jadwal" },
-			{ status: 500 }
+		if (error?.status !== 401 && error?.status !== 400) {
+			console.error("Error fetching schedule:", error?.status || 500);
+		}
+		return gqlErrorResponse(
+			error,
+			"Terjadi kesalahan saat mengambil jadwal",
+			{ unauthorizedBody: { error: "Unauthorized" } }
 		);
 	}
 }

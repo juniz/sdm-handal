@@ -1,32 +1,26 @@
 import { NextResponse } from "next/server";
-import { select } from "@/lib/db-helper";
-import { getUser } from "@/lib/auth";
+import { gqlServer, gqlErrorResponse } from "@/lib/gql-server";
 
 // GET - Ambil semua data status wajib pajak
-export async function GET(request) {
+export async function GET() {
 	try {
-		const user = await getUser();
-
-		if (!user) {
-			return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-		}
-
-		const data = await select({
-			table: "stts_wp",
-			fields: ["stts", "ktg"],
-			orderBy: "stts",
-			order: "ASC",
-		});
+		const data = await gqlServer(`
+			query GetSttsWpList {
+				sttsWpList {
+					stts
+					ktg
+				}
+			}
+		`);
 
 		return NextResponse.json({
 			status: "success",
-			data,
+			data: data?.sttsWpList || [],
 		});
 	} catch (error) {
-		console.error("Error fetching stts_wp:", error);
-		return NextResponse.json(
-			{ message: "Terjadi kesalahan saat mengambil data status wajib pajak" },
-			{ status: 500 }
-		);
+		if (error?.status !== 401 && error?.status !== 400) {
+			console.error("Error fetching stts_wp:", error?.status || 500);
+		}
+		return gqlErrorResponse(error, "Terjadi kesalahan saat mengambil data status wajib pajak");
 	}
 }
