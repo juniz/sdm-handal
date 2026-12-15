@@ -1,121 +1,81 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { jwtVerify } from "jose";
-import { selectFirst, update, delete_ } from "@/lib/db-helper";
+import { gqlServer, requireAuthToken } from "@/lib/gql-server";
+import {
+	handlePenilaianError,
+	parseJsonBody,
+	penilaianError,
+	toInt,
+} from "@/lib/penilaian-proxy";
 
-const JWT_SECRET = process.env.JWT_SECRET || "your-secret-key";
+const UPDATE_MASTER_KEGIATAN_MUTATION = `
+	mutation UpdateMasterKegiatan($id: Int!, $input: UpdateMasterKegiatanInput!) {
+		updateMasterKegiatan(id: $id, input: $input)
+	}
+`;
+
+const DELETE_MASTER_KEGIATAN_MUTATION = `
+	mutation DeleteMasterKegiatan($id: Int!) {
+		deleteMasterKegiatan(id: $id)
+	}
+`;
 
 export async function PUT(request, { params }) {
 	try {
-		const cookieStore = await cookies();
-		const token = cookieStore.get("auth_token")?.value;
+		await requireAuthToken();
 
-		if (!token) {
-			return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+		const { id: rawId } = await params;
+		const id = toInt(rawId);
+		if (!id) return penilaianError("ID master kegiatan tidak valid");
+
+		const body = await parseJsonBody(request);
+		if (!body) return penilaianError("Payload tidak valid");
+
+		if (!body.nama_kegiatan || !String(body.nama_kegiatan).trim()) {
+			return penilaianError("Nama kegiatan wajib diisi");
 		}
 
-		let verified;
-		try {
-			verified = await jwtVerify(token, new TextEncoder().encode(JWT_SECRET));
-		} catch (error) {
-			return NextResponse.json({ error: "Unauthorized / Session Expired" }, { status: 401 });
-		}
-
-		const loggedInUser = verified.payload;
-		const isIT = loggedInUser.departemen?.toUpperCase() === "IT";
-
-		const { id } = await params;
-		const body = await request.json();
-		const { dep_id, nama_kegiatan, deskripsi, prioritas, is_aktif } = body;
-
-		if (!nama_kegiatan || !nama_kegiatan.trim()) {
-			return NextResponse.json({ error: "Nama kegiatan wajib diisi" }, { status: 400 });
-		}
-
-		const existing = await selectFirst({
-			table: "master_kegiatan_kerja",
-			where: { id: id }
-		});
-
-		if (!existing) {
-			return NextResponse.json({ error: "Master kegiatan tidak ditemukan" }, { status: 404 });
-		}
-
-		// Jika bukan IT, hanya boleh mengubah template milik departemen sendiri
-		if (!isIT && existing.dep_id !== loggedInUser.departemen) {
-			return NextResponse.json({ error: "Forbidden - Anda hanya diperbolehkan mengubah template unit sendiri" }, { status: 403 });
-		}
-
-		const finalDepId = isIT ? (dep_id || null) : loggedInUser.departemen;
-
-		await update({
-			table: "master_kegiatan_kerja",
-			data: {
-				dep_id: finalDepId,
-				nama_kegiatan: nama_kegiatan.substring(0, 200),
-				deskripsi: deskripsi || null,
-				prioritas: prioritas || "sedang",
-				is_aktif: is_aktif === undefined ? 1 : Number(is_aktif)
+		await gqlServer(UPDATE_MASTER_KEGIATAN_MUTATION, {
+			id,
+			input: {
+				dep_id: body.dep_id || null,
+				nama_kegiatan: String(body.nama_kegiatan),
+				deskripsi: body.deskripsi || null,
+				prioritas: body.prioritas || "sedang",
+				is_aktif:
+					body.is_aktif === undefined ? 1 : toInt(body.is_aktif) ?? 1,
 			},
-			where: { id: id }
 		});
 
 		return NextResponse.json({
 			success: true,
-			message: "Master kegiatan berhasil diperbarui"
+			message: "Master kegiatan berhasil diperbarui",
 		});
 	} catch (error) {
-		console.error("Error in PUT /api/penilaian/master-kegiatan/[id]:", error);
-		return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+		return handlePenilaianError(
+			error,
+			"Error in PUT /api/penilaian/master-kegiatan/[id]"
+		);
 	}
 }
 
 export async function DELETE(request, { params }) {
 	try {
-		const cookieStore = await cookies();
-		const token = cookieStore.get("auth_token")?.value;
+		await requireAuthToken();
 
-		if (!token) {
-			return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-		}
+		const { id: rawId } = await params;
+		const id = toInt(rawId);
+		if (!id) return penilaianError("ID master kegiatan tidak valid");
 
-		let verified;
-		try {
-			verified = await jwtVerify(token, new TextEncoder().encode(JWT_SECRET));
-		} catch (error) {
-			return NextResponse.json({ error: "Unauthorized / Session Expired" }, { status: 401 });
-		}
-
-		const loggedInUser = verified.payload;
-		const isIT = loggedInUser.departemen?.toUpperCase() === "IT";
-
-		const { id } = await params;
-
-		const existing = await selectFirst({
-			table: "master_kegiatan_kerja",
-			where: { id: id }
-		});
-
-		if (!existing) {
-			return NextResponse.json({ error: "Master kegiatan tidak ditemukan" }, { status: 404 });
-		}
-
-		// Jika bukan IT, hanya boleh menghapus template milik departemen sendiri
-		if (!isIT && existing.dep_id !== loggedInUser.departemen) {
-			return NextResponse.json({ error: "Forbidden - Anda hanya diperbolehkan menghapus template unit sendiri" }, { status: 403 });
-		}
-
-		await delete_({
-			table: "master_kegiatan_kerja",
-			where: { id: id }
-		});
+		await gqlServer(DELETE_MASTER_KEGIATAN_MUTATION, { id });
 
 		return NextResponse.json({
 			success: true,
-			message: "Master kegiatan berhasil dihapus"
+			message: "Master kegiatan berhasil dihapus",
 		});
 	} catch (error) {
-		console.error("Error in DELETE /api/penilaian/master-kegiatan/[id]:", error);
-		return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+		return handlePenilaianError(
+			error,
+			"Error in DELETE /api/penilaian/master-kegiatan/[id]"
+		);
 	}
 }

@@ -1,254 +1,178 @@
 import { NextResponse } from "next/server";
-import { rawQuery } from "@/lib/db-helper";
-import { getUser } from "@/lib/auth";
+import { gqlServer, requireAuthToken } from "@/lib/gql-server";
+import {
+	handlePresentaseError,
+	parseJsonBody,
+	presentaseError,
+	toFloat,
+	toInt,
+} from "@/lib/penilaian-proxy";
 
-// GET - Ambil semua unit presentase
+const UNIT_LIST_QUERY = `
+	query GetPresentaseUnitList($id_kategori: Int) {
+		presentaseUnitList(id_kategori: $id_kategori) {
+			id_unit
+			id_kategori
+			dep_id
+			presentase_dari_kategori
+			keterangan
+			nama_kategori
+			presentase_dari_total
+			nama_departemen
+			total_pegawai_presentase
+			jumlah_pegawai
+			presentase_dari_total_efektif
+		}
+	}
+`;
+
+const CREATE_UNIT_MUTATION = `
+	mutation CreatePresentaseUnit($input: CreatePresentaseUnitInput!) {
+		createPresentaseUnit(input: $input)
+	}
+`;
+
+const UPDATE_UNIT_MUTATION = `
+	mutation UpdatePresentaseUnit($id_unit: Int!, $input: UpdatePresentaseUnitInput!) {
+		updatePresentaseUnit(id_unit: $id_unit, input: $input)
+	}
+`;
+
+const DELETE_UNIT_MUTATION = `
+	mutation DeletePresentaseUnit($id_unit: Int!) {
+		deletePresentaseUnit(id_unit: $id_unit)
+	}
+`;
+
 export async function GET(request) {
 	try {
-		const user = await getUser();
-
-		if (!user) {
-			return NextResponse.json(
-				{ message: "Unauthorized" },
-				{ status: 401 }
-			);
-		}
+		await requireAuthToken();
 
 		const { searchParams } = new URL(request.url);
-		const id_kategori = searchParams.get("id_kategori");
-
-		let whereClause = "";
-		let params = [];
-
-		if (id_kategori) {
-			whereClause = "WHERE pu.id_kategori = ?";
-			params.push(id_kategori);
+		const rawIdKategori = searchParams.get("id_kategori");
+		const idKategori = rawIdKategori ? toInt(rawIdKategori) : undefined;
+		if (rawIdKategori && idKategori === undefined) {
+			return presentaseError("ID kategori tidak valid");
 		}
 
-		const data = await rawQuery(`
-			SELECT 
-				pu.*,
-				pk.nama_kategori,
-				pk.presentase_dari_total,
-				d.nama as nama_departemen,
-				COALESCE(SUM(pp.presentase_dari_unit), 0) as total_pegawai_presentase,
-				COUNT(DISTINCT pp.id_pegawai) as jumlah_pegawai,
-				-- Kalkulasi nominal dari presentase
-				ROUND(pk.presentase_dari_total * pu.presentase_dari_kategori / 100, 4) as presentase_dari_total_efektif
-			FROM presentase_unit pu
-			JOIN presentase_kategori pk ON pu.id_kategori = pk.id_kategori
-			JOIN departemen d ON pu.dep_id = d.dep_id
-			LEFT JOIN presentase_pegawai pp ON pu.id_unit = pp.id_unit
-			${whereClause}
-			GROUP BY pu.id_unit
-			ORDER BY pk.nama_kategori, d.nama
-		`, params);
+		const data = await gqlServer(
+			UNIT_LIST_QUERY,
+			idKategori !== undefined ? { id_kategori: idKategori } : {}
+		);
 
 		return NextResponse.json({
 			status: "success",
-			data
+			data: data?.presentaseUnitList || [],
 		});
 	} catch (error) {
-		console.error("Error fetching presentase unit:", error);
-		return NextResponse.json(
-			{ message: "Terjadi kesalahan saat mengambil data unit" },
-			{ status: 500 }
+		return handlePresentaseError(
+			error,
+			"Error fetching presentase unit",
+			"Terjadi kesalahan saat mengambil data unit"
 		);
 	}
 }
 
-// POST - Tambah unit baru
 export async function POST(request) {
 	try {
-		const user = await getUser();
+		await requireAuthToken();
 
-		if (!user) {
-			return NextResponse.json(
-				{ message: "Unauthorized" },
-				{ status: 401 }
-			);
+		const body = await parseJsonBody(request);
+		if (!body) return presentaseError("Payload tidak valid");
+
+		const idKategori = toInt(body.id_kategori);
+		const presentaseNum = toFloat(body.presentase_dari_kategori);
+		if (!idKategori || !body.dep_id || presentaseNum === undefined) {
+			return presentaseError("Kategori, departemen, dan presentase harus diisi");
 		}
-
-		const { id_kategori, dep_id, presentase_dari_kategori, keterangan } = await request.json();
-
-		// Validasi input
-		if (!id_kategori || !dep_id || presentase_dari_kategori === undefined) {
-			return NextResponse.json(
-				{ message: "Kategori, departemen, dan presentase harus diisi" },
-				{ status: 400 }
-			);
-		}
-
-		const presentaseNum = parseFloat(presentase_dari_kategori);
 		if (presentaseNum < 0 || presentaseNum > 100) {
-			return NextResponse.json(
-				{ message: "Presentase harus antara 0 dan 100" },
-				{ status: 400 }
-			);
+			return presentaseError("Presentase harus antara 0 dan 100");
 		}
 
-		// Cek apakah kombinasi kategori-departemen sudah ada
-		const existing = await rawQuery(`
-			SELECT id_unit FROM presentase_unit 
-			WHERE id_kategori = ? AND dep_id = ?
-		`, [id_kategori, dep_id]);
-
-		if (existing.length > 0) {
-			return NextResponse.json(
-				{ message: "Departemen ini sudah ada di kategori tersebut" },
-				{ status: 400 }
-			);
-		}
-
-		// Cek total presentase dalam kategori tidak melebihi 100%
-		const existingTotal = await rawQuery(`
-			SELECT COALESCE(SUM(presentase_dari_kategori), 0) as total
-			FROM presentase_unit
-			WHERE id_kategori = ?
-		`, [id_kategori]);
-		
-		const currentTotal = parseFloat(existingTotal[0]?.total || 0);
-		if (currentTotal + presentaseNum > 100) {
-			return NextResponse.json(
-				{ 
-					message: `Total presentase dalam kategori melebihi 100%. Sisa yang tersedia: ${(100 - currentTotal).toFixed(2)}%` 
-				},
-				{ status: 400 }
-			);
-		}
-
-		// Insert data
-		const result = await rawQuery(`
-			INSERT INTO presentase_unit (id_kategori, dep_id, presentase_dari_kategori, keterangan)
-			VALUES (?, ?, ?, ?)
-		`, [id_kategori, dep_id, presentaseNum, keterangan || null]);
+		const data = await gqlServer(CREATE_UNIT_MUTATION, {
+			input: {
+				id_kategori: idKategori,
+				dep_id: String(body.dep_id),
+				presentase_dari_kategori: presentaseNum,
+				keterangan: body.keterangan || null,
+			},
+		});
 
 		return NextResponse.json({
 			status: "success",
 			message: "Unit berhasil ditambahkan",
-			data: { id_unit: result.insertId }
+			data: { id_unit: data?.createPresentaseUnit },
 		});
 	} catch (error) {
-		console.error("Error creating presentase unit:", error);
-		return NextResponse.json(
-			{ message: "Terjadi kesalahan saat membuat unit" },
-			{ status: 500 }
+		return handlePresentaseError(
+			error,
+			"Error creating presentase unit",
+			"Terjadi kesalahan saat membuat unit"
 		);
 	}
 }
 
-// PUT - Update unit
 export async function PUT(request) {
 	try {
-		const user = await getUser();
+		await requireAuthToken();
 
-		if (!user) {
-			return NextResponse.json(
-				{ message: "Unauthorized" },
-				{ status: 401 }
-			);
+		const body = await parseJsonBody(request);
+		if (!body) return presentaseError("Payload tidak valid");
+
+		const idUnit = toInt(body.id_unit);
+		if (!idUnit) {
+			return presentaseError("ID unit harus diisi");
 		}
 
-		const { id_unit, presentase_dari_kategori, keterangan } = await request.json();
-
-		if (!id_unit) {
-			return NextResponse.json(
-				{ message: "ID unit harus diisi" },
-				{ status: 400 }
-			);
+		const presentaseNum = toFloat(body.presentase_dari_kategori);
+		if (presentaseNum === undefined || presentaseNum < 0 || presentaseNum > 100) {
+			return presentaseError("Presentase harus antara 0 dan 100");
 		}
 
-		const presentaseNum = parseFloat(presentase_dari_kategori);
-		if (presentaseNum < 0 || presentaseNum > 100) {
-			return NextResponse.json(
-				{ message: "Presentase harus antara 0 dan 100" },
-				{ status: 400 }
-			);
-		}
-
-		// Get current unit data
-		const currentUnit = await rawQuery(`
-			SELECT id_kategori FROM presentase_unit WHERE id_unit = ?
-		`, [id_unit]);
-
-		if (currentUnit.length === 0) {
-			return NextResponse.json(
-				{ message: "Unit tidak ditemukan" },
-				{ status: 404 }
-			);
-		}
-
-		// Cek total presentase dalam kategori tidak melebihi 100% (exclude current unit)
-		const existingTotal = await rawQuery(`
-			SELECT COALESCE(SUM(presentase_dari_kategori), 0) as total
-			FROM presentase_unit
-			WHERE id_kategori = ? AND id_unit != ?
-		`, [currentUnit[0].id_kategori, id_unit]);
-		
-		const currentTotal = parseFloat(existingTotal[0]?.total || 0);
-		if (currentTotal + presentaseNum > 100) {
-			return NextResponse.json(
-				{ 
-					message: `Total presentase dalam kategori melebihi 100%. Sisa yang tersedia: ${(100 - currentTotal).toFixed(2)}%` 
-				},
-				{ status: 400 }
-			);
-		}
-
-		await rawQuery(`
-			UPDATE presentase_unit 
-			SET presentase_dari_kategori = ?, keterangan = ?
-			WHERE id_unit = ?
-		`, [presentaseNum, keterangan || null, id_unit]);
+		await gqlServer(UPDATE_UNIT_MUTATION, {
+			id_unit: idUnit,
+			input: {
+				presentase_dari_kategori: presentaseNum,
+				keterangan: body.keterangan || null,
+			},
+		});
 
 		return NextResponse.json({
 			status: "success",
-			message: "Unit berhasil diupdate"
+			message: "Unit berhasil diupdate",
 		});
 	} catch (error) {
-		console.error("Error updating presentase unit:", error);
-		return NextResponse.json(
-			{ message: "Terjadi kesalahan saat mengupdate unit" },
-			{ status: 500 }
+		return handlePresentaseError(
+			error,
+			"Error updating presentase unit",
+			"Terjadi kesalahan saat mengupdate unit"
 		);
 	}
 }
 
-// DELETE - Hapus unit
 export async function DELETE(request) {
 	try {
-		const user = await getUser();
+		await requireAuthToken();
 
-		if (!user) {
-			return NextResponse.json(
-				{ message: "Unauthorized" },
-				{ status: 401 }
-			);
+		const body = await parseJsonBody(request);
+		if (!body) return presentaseError("Payload tidak valid");
+
+		const idUnit = toInt(body.id_unit);
+		if (!idUnit) {
+			return presentaseError("ID unit harus diisi");
 		}
 
-		const { id_unit } = await request.json();
-
-		if (!id_unit) {
-			return NextResponse.json(
-				{ message: "ID unit harus diisi" },
-				{ status: 400 }
-			);
-		}
-
-		await rawQuery(`
-			DELETE FROM presentase_unit WHERE id_unit = ?
-		`, [id_unit]);
+		await gqlServer(DELETE_UNIT_MUTATION, { id_unit: idUnit });
 
 		return NextResponse.json({
 			status: "success",
-			message: "Unit berhasil dihapus"
+			message: "Unit berhasil dihapus",
 		});
 	} catch (error) {
-		console.error("Error deleting presentase unit:", error);
-		return NextResponse.json(
-			{ message: "Terjadi kesalahan saat menghapus unit" },
-			{ status: 500 }
+		return handlePresentaseError(
+			error,
+			"Error deleting presentase unit",
+			"Terjadi kesalahan saat menghapus unit"
 		);
 	}
 }
-

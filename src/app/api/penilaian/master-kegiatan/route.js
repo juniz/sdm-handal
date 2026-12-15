@@ -1,181 +1,146 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { jwtVerify } from "jose";
-import { selectFirst, insert, rawQuery } from "@/lib/db-helper";
+import { gqlServer, requireAuthToken } from "@/lib/gql-server";
+import {
+	handlePenilaianError,
+	parseJsonBody,
+	penilaianError,
+	toInt,
+} from "@/lib/penilaian-proxy";
 
-const JWT_SECRET = process.env.JWT_SECRET || "your-secret-key";
+const SUGGESTIONS_QUERY = `
+	query GetMasterKegiatanSuggestions($pegawaiId: Int) {
+		masterKegiatanSuggestions(pegawaiId: $pegawaiId) {
+			id
+			dep_id
+			nama_kegiatan
+			deskripsi
+			prioritas
+		}
+	}
+`;
+
+const LIST_QUERY = `
+	query GetMasterKegiatanList($filter: MasterKegiatanFilterInput) {
+		masterKegiatanList(filter: $filter) {
+			data {
+				id
+				dep_id
+				nama_kegiatan
+				deskripsi
+				prioritas
+				is_aktif
+				nama_departemen
+			}
+			pagination {
+				page
+				limit
+				total
+				totalPages
+			}
+		}
+	}
+`;
+
+const CREATE_MASTER_KEGIATAN_MUTATION = `
+	mutation CreateMasterKegiatan($input: CreateMasterKegiatanInput!) {
+		createMasterKegiatan(input: $input) {
+			id
+			dep_id
+			nama_kegiatan
+			deskripsi
+			prioritas
+			is_aktif
+		}
+	}
+`;
 
 export async function GET(request) {
 	try {
-		const cookieStore = await cookies();
-		const token = cookieStore.get("auth_token")?.value;
+		await requireAuthToken();
 
-		if (!token) {
-			return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-		}
-
-		let verified;
-		try {
-			verified = await jwtVerify(token, new TextEncoder().encode(JWT_SECRET));
-		} catch (error) {
-			return NextResponse.json({ error: "Unauthorized / Session Expired" }, { status: 401 });
-		}
-
-		const loggedInUser = verified.payload;
 		const { searchParams } = new URL(request.url);
 		const mode = searchParams.get("mode");
 
-		// Mode 1: Suggestions for employees typing in daily input
 		if (mode === "suggestions") {
-			const targetPegawaiId = searchParams.get("pegawai_id") || loggedInUser.id;
-			
-			// Resolve pegawai department code
-			const pegawai = await selectFirst({
-				table: "pegawai",
-				where: { id: targetPegawaiId },
-				select: ["departemen"]
-			});
-
-			if (!pegawai) {
-				return NextResponse.json({ error: "Pegawai tidak ditemukan" }, { status: 404 });
+			const rawPegawaiId = searchParams.get("pegawai_id");
+			const pegawaiId = rawPegawaiId ? toInt(rawPegawaiId) : undefined;
+			if (rawPegawaiId && pegawaiId === undefined) {
+				return penilaianError("Parameter pegawai_id tidak valid");
 			}
 
-			// Query active global templates OR templates matching employee's department code (dep_id)
-			const suggestions = await rawQuery(`
-				SELECT id, dep_id, nama_kegiatan, deskripsi, prioritas
-				FROM master_kegiatan_kerja
-				WHERE is_aktif = 1
-				  AND (dep_id IS NULL OR dep_id = ?)
-				ORDER BY nama_kegiatan ASC
-			`, [pegawai.departemen]);
+			const data = await gqlServer(
+				SUGGESTIONS_QUERY,
+				pegawaiId !== undefined ? { pegawaiId } : {}
+			);
 
 			return NextResponse.json({
 				success: true,
-				data: suggestions
+				data: data?.masterKegiatanSuggestions || [],
 			});
 		}
 
-		// Mode 2: Administrative fetch for CRUD management with pagination
-		const page = parseInt(searchParams.get("page") || "1", 10);
-		const limit = parseInt(searchParams.get("limit") || "10", 10);
-		const search = searchParams.get("search") || "";
-		const dept = searchParams.get("dept") || "all";
-
-		let whereClause = "WHERE 1=1";
-		const params = [];
-
-		const isIT = loggedInUser.departemen?.toUpperCase() === "IT";
-		if (!isIT) {
-			whereClause += " AND (m.dep_id IS NULL OR m.dep_id = ?)";
-			params.push(loggedInUser.departemen);
-		} else if (dept !== "all") {
-			if (dept === "global") {
-				whereClause += " AND m.dep_id IS NULL";
-			} else {
-				whereClause += " AND m.dep_id = ?";
-				params.push(dept);
-			}
+		const rawPage = searchParams.get("page");
+		const rawLimit = searchParams.get("limit");
+		const page = rawPage ? toInt(rawPage) : 1;
+		const limit = rawLimit ? toInt(rawLimit) : 10;
+		if (page === undefined || limit === undefined) {
+			return penilaianError("Parameter page dan limit harus berupa angka");
 		}
 
-		if (search.trim() !== "") {
-			whereClause += " AND (m.nama_kegiatan LIKE ? OR m.deskripsi LIKE ? OR d.nama LIKE ?)";
-			const searchPattern = `%${search}%`;
-			params.push(searchPattern, searchPattern, searchPattern);
-		}
-
-		// Count total records
-		const countResult = await rawQuery(`
-			SELECT COUNT(*) as total
-			FROM master_kegiatan_kerja m
-			LEFT JOIN departemen d ON m.dep_id = d.dep_id
-			${whereClause}
-		`, params);
-		const total = countResult[0]?.total || 0;
-		const totalPages = Math.ceil(total / limit);
-
-		// Fetch page items
-		const offset = (page - 1) * limit;
-		const paginatedParams = [...params, limit, offset];
-
-		const list = await rawQuery(`
-			SELECT m.*, d.nama AS nama_departemen
-			FROM master_kegiatan_kerja m
-			LEFT JOIN departemen d ON m.dep_id = d.dep_id
-			${whereClause}
-			ORDER BY CASE WHEN m.dep_id IS NULL THEN 0 ELSE 1 END, d.nama ASC, m.nama_kegiatan ASC
-			LIMIT ? OFFSET ?
-		`, paginatedParams);
+		const data = await gqlServer(LIST_QUERY, {
+			filter: {
+				page,
+				limit,
+				search: searchParams.get("search") || "",
+				dept: searchParams.get("dept") || "all",
+			},
+		});
+		const result = data?.masterKegiatanList || {};
 
 		return NextResponse.json({
 			success: true,
-			data: list,
-			pagination: {
-				page,
-				limit,
-				total,
-				totalPages
-			}
+			data: result.data || [],
+			pagination: result.pagination || { page, limit, total: 0, totalPages: 0 },
 		});
 	} catch (error) {
-		console.error("Error in GET /api/penilaian/master-kegiatan:", error);
-		return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+		return handlePenilaianError(
+			error,
+			"Error in GET /api/penilaian/master-kegiatan"
+		);
 	}
 }
 
 export async function POST(request) {
 	try {
-		const cookieStore = await cookies();
-		const token = cookieStore.get("auth_token")?.value;
+		await requireAuthToken();
 
-		if (!token) {
-			return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+		const body = await parseJsonBody(request);
+		if (!body) return penilaianError("Payload tidak valid");
+
+		if (!body.nama_kegiatan || !String(body.nama_kegiatan).trim()) {
+			return penilaianError("Nama kegiatan wajib diisi");
 		}
 
-		let verified;
-		try {
-			verified = await jwtVerify(token, new TextEncoder().encode(JWT_SECRET));
-		} catch (error) {
-			return NextResponse.json({ error: "Unauthorized / Session Expired" }, { status: 401 });
-		}
-
-		const loggedInUser = verified.payload;
-		const isIT = loggedInUser.departemen?.toUpperCase() === "IT";
-
-		const body = await request.json();
-		const { dep_id, nama_kegiatan, deskripsi, prioritas, is_aktif } = body;
-
-		// Jika bukan IT, paksa dep_id ke departemen user login
-		const finalDepId = isIT ? (dep_id || null) : loggedInUser.departemen;
-
-		if (!nama_kegiatan || !nama_kegiatan.trim()) {
-			return NextResponse.json({ error: "Nama kegiatan wajib diisi" }, { status: 400 });
-		}
-
-		const result = await insert({
-			table: "master_kegiatan_kerja",
-			data: {
-				dep_id: finalDepId,
-				nama_kegiatan: nama_kegiatan.substring(0, 200),
-				deskripsi: deskripsi || null,
-				prioritas: prioritas || "sedang",
-				is_aktif: is_aktif === undefined ? 1 : Number(is_aktif)
-			}
+		const data = await gqlServer(CREATE_MASTER_KEGIATAN_MUTATION, {
+			input: {
+				dep_id: body.dep_id || null,
+				nama_kegiatan: String(body.nama_kegiatan),
+				deskripsi: body.deskripsi || null,
+				prioritas: body.prioritas || "sedang",
+				is_aktif:
+					body.is_aktif === undefined ? 1 : toInt(body.is_aktif) ?? 1,
+			},
 		});
 
 		return NextResponse.json({
 			success: true,
 			message: "Master kegiatan berhasil ditambahkan",
-			data: {
-				id: result.insertId,
-				dep_id: finalDepId,
-				nama_kegiatan,
-				deskripsi,
-				prioritas: prioritas || "sedang",
-				is_aktif
-			}
+			data: data?.createMasterKegiatan || null,
 		});
 	} catch (error) {
-		console.error("Error in POST /api/penilaian/master-kegiatan:", error);
-		return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+		return handlePenilaianError(
+			error,
+			"Error in POST /api/penilaian/master-kegiatan"
+		);
 	}
 }
