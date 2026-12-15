@@ -478,6 +478,31 @@ export const generateDaftarHadirHTML = (filterDate, rapatList) => {
 	`;
 };
 
+export const computePageSlices = (totalHeight, pageHeight, breakpoints = []) => {
+	const slices = [];
+	if (totalHeight <= 0 || pageHeight <= 0) return slices;
+	let start = 0;
+	while (start < totalHeight) {
+		const limit = start + pageHeight;
+		let end;
+		if (limit >= totalHeight) {
+			end = totalHeight;
+		} else {
+			let best = -Infinity;
+			for (const bp of breakpoints) {
+				if (bp > start && bp <= limit && bp > best) {
+					best = bp;
+				}
+			}
+			end = best > -Infinity ? best : limit;
+		}
+		if (end - start < 1) break;
+		slices.push([start, end]);
+		start = end;
+	}
+	return slices;
+};
+
 export const exportToPDF = async (filterDate, rapatList) => {
 	// Urutkan data berdasarkan kolom urutan sebelum dikirim ke fungsi generateDaftarHadirHTML
 	const sortedRapatList = sortRapatList(rapatList);
@@ -524,30 +549,67 @@ export const exportToPDF = async (filterDate, rapatList) => {
 			},
 		});
 
+		// Kumpulkan breakpoint dalam koordinat piksel canvas sebelum element dihapus dari DOM
+		const scaleFactor = canvas.width / element.scrollWidth;
+		const elementTop = element.getBoundingClientRect().top;
+		const breakpoints = Array.from(element.querySelectorAll("tbody tr")).map(
+			(row) => (row.getBoundingClientRect().bottom - elementTop) * scaleFactor
+		);
+		const table = element.querySelector("table");
+		if (table) {
+			breakpoints.push(
+				(table.getBoundingClientRect().bottom - elementTop) * scaleFactor
+			);
+			const footer = table.nextElementSibling;
+			if (footer) {
+				breakpoints.push(
+					(footer.getBoundingClientRect().top - elementTop) * scaleFactor
+				);
+			}
+		}
+
 		// Hapus element dari DOM
 		document.body.removeChild(element);
 
-		// Buat PDF
-		const imgData = canvas.toDataURL("image/png");
+		// Buat PDF multi-halaman A4 dengan margin 10mm
 		const pdf = new jsPDF("p", "mm", "a4");
-
-		// Hitung dimensi
 		const pdfWidth = pdf.internal.pageSize.getWidth();
 		const pdfHeight = pdf.internal.pageSize.getHeight();
-		const imgWidth = canvas.width;
-		const imgHeight = canvas.height;
-		const ratio = Math.min(pdfWidth / imgWidth, pdfHeight / imgHeight);
-		const imgX = (pdfWidth - imgWidth * ratio) / 2;
-		const imgY = 0;
+		const margin = 10;
+		const contentWidth = pdfWidth - 2 * margin;
+		const mmPerPx = contentWidth / canvas.width;
+		const pageHeightPx = (pdfHeight - 2 * margin) / mmPerPx;
+		const slices = computePageSlices(canvas.height, pageHeightPx, breakpoints);
 
-		pdf.addImage(
-			imgData,
-			"PNG",
-			imgX,
-			imgY,
-			imgWidth * ratio,
-			imgHeight * ratio
-		);
+		slices.forEach(([start, end], i) => {
+			if (i > 0) pdf.addPage();
+			const tempHeight = Math.round(end - start);
+			const tempCanvas = document.createElement("canvas");
+			tempCanvas.width = canvas.width;
+			tempCanvas.height = tempHeight;
+			const ctx = tempCanvas.getContext("2d");
+			ctx.fillStyle = "#ffffff";
+			ctx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
+			ctx.drawImage(
+				canvas,
+				0,
+				start,
+				canvas.width,
+				tempHeight,
+				0,
+				0,
+				canvas.width,
+				tempHeight
+			);
+			pdf.addImage(
+				tempCanvas.toDataURL("image/png"),
+				"PNG",
+				margin,
+				margin,
+				contentWidth,
+				tempHeight * mmPerPx
+			);
+		});
 
 		// Save PDF
 		const fileName = `Daftar_Hadir_${moment(filterDate).format(
