@@ -515,6 +515,13 @@ export const exportToPDF = async (filterDate, rapatList) => {
 			logging: false,
 			width: element.scrollWidth,
 			height: element.scrollHeight,
+			onclone: (clonedDoc) => {
+				// html2canvas 1.4.1 tidak mendukung warna oklch (Tailwind v4, mis. bg-gray-50 di <body>).
+				// Reset background/class body pada dokumen klon agar parsing tidak gagal.
+				clonedDoc.documentElement.style.background = "#ffffff";
+				clonedDoc.body.style.background = "#ffffff";
+				clonedDoc.body.removeAttribute("class");
+			},
 		});
 
 		// Hapus element dari DOM
