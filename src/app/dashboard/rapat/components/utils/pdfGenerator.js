@@ -572,7 +572,8 @@ export const exportToPDF = async (filterDate, rapatList) => {
 		document.body.removeChild(element);
 
 		// Buat PDF multi-halaman A4 dengan margin 10mm
-		const pdf = new jsPDF("p", "mm", "a4");
+		// compressPdf=true: menurunkan ukuran file dari ~36 MB menjadi <1 MB
+		const pdf = new jsPDF("p", "mm", "a4", true);
 		const pdfWidth = pdf.internal.pageSize.getWidth();
 		const pdfHeight = pdf.internal.pageSize.getHeight();
 		const margin = 10;
