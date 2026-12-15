@@ -1,53 +1,33 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { jwtVerify } from "jose";
-import { select } from "@/lib/db-helper";
+import { gqlServer, gqlErrorResponse } from "@/lib/gql-server";
 
-const JWT_SECRET = process.env.JWT_SECRET || "your-secret-key";
+const DAY_FIELDS = Array.from({ length: 31 }, (_, i) => `h${i + 1}`).join(" ");
 
-export async function GET(request) {
+export async function GET() {
 	try {
-		const cookieStore = await cookies();
-		const token = cookieStore.get("auth_token")?.value;
-
-		if (!token) {
-			return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-		}
-
-		let verified;
-		try {
-			verified = await jwtVerify(token, new TextEncoder().encode(JWT_SECRET));
-		} catch (error) {
-			if (error.code === "ERR_JWT_EXPIRED") {
-				return NextResponse.json(
-					{
-						error: "Token kedaluwarsa, silakan login kembali",
-					},
-					{ status: 401 }
-				);
+		const data = await gqlServer(`
+			query GetMyAdditionalShifts {
+				myAdditionalShifts {
+					id
+					tahun
+					bulan
+					${DAY_FIELDS}
+				}
 			}
-			throw error;
-		}
-
-		const departemen = verified.payload.departemen;
-
-		// Ambil data shift dari tabel jadwal_tambahan
-		const shifts = await select({
-			table: "jadwal_tambahan",
-			where: {
-				dep_id: departemen,
-			},
-		});
+		`);
 
 		return NextResponse.json({
 			message: "Data shift tambahan berhasil diambil",
-			data: shifts,
+			data: data?.myAdditionalShifts || [],
 		});
 	} catch (error) {
-		console.error("Error fetching additional shifts:", error);
-		return NextResponse.json(
-			{ message: "Terjadi kesalahan saat mengambil data shift tambahan" },
-			{ status: 500 }
+		if (error?.status !== 401 && error?.status !== 400) {
+			console.error("Error fetching additional shifts:", error?.status || 500);
+		}
+		return gqlErrorResponse(
+			error,
+			"Terjadi kesalahan saat mengambil data shift tambahan",
+			{ unauthorizedBody: { error: "Unauthorized" } }
 		);
 	}
 }

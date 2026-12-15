@@ -1,32 +1,25 @@
 import { NextResponse } from "next/server";
-import { select } from "@/lib/db-helper";
-import { getUser } from "@/lib/auth";
+import { gqlServer, gqlErrorResponse } from "@/lib/gql-server";
 
 // GET - Ambil semua data bidang
-export async function GET(request) {
+export async function GET() {
 	try {
-		const user = await getUser();
-
-		if (!user) {
-			return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-		}
-
-		const data = await select({
-			table: "bidang",
-			fields: ["nama"],
-			orderBy: "nama",
-			order: "ASC",
-		});
+		const data = await gqlServer(`
+			query GetBidangList {
+				bidangList {
+					nama
+				}
+			}
+		`);
 
 		return NextResponse.json({
 			status: "success",
-			data,
+			data: data?.bidangList || [],
 		});
 	} catch (error) {
-		console.error("Error fetching bidang:", error);
-		return NextResponse.json(
-			{ message: "Terjadi kesalahan saat mengambil data bidang" },
-			{ status: 500 }
-		);
+		if (error?.status !== 401 && error?.status !== 400) {
+			console.error("Error fetching bidang:", error?.status || 500);
+		}
+		return gqlErrorResponse(error, "Terjadi kesalahan saat mengambil data bidang");
 	}
 }
