@@ -70,7 +70,7 @@ export const generateSlipGajiHTMLSimple = (gajiData, pegawaiData) => {
 					<td style="text-align: center; vertical-align: middle; border: none; padding: 0;">
 						<div style="font-size: 16pt; font-weight: bold; margin-bottom: 5px; color: #000000;">POLRI DAERAH JAWA TIMUR</div>
 						<div style="font-size: 14pt; font-weight: bold; margin-bottom: 3px; color: #000000;">BIDANG KEDOKTERAN DAN KESEHATAN</div>
-						<div style="font-size: 12pt; font-weight: bold; margin-top: 5px; color: #000000;">RUMAH SAKIT BHAYANGKARA TK. III NGANJUK</div>
+						<div style="font-size: 12pt; font-weight: bold; margin-top: 5px; color: #000000;">RUMAH SAKIT BHAYANGKARA TK III NGANJUK</div>
 					</td>
 					<td style="width: 80px; border: none; padding: 0;"></td>
 				</tr>

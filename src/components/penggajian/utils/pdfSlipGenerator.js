@@ -216,7 +216,7 @@ export const generateSlipGajiHTML = (gajiData, pegawaiData) => {
 					<div style="flex: 1; text-align: center;">
 						<h1>POLRI DAERAH JAWA TIMUR</h1>
 						<h2>BIDANG KEDOKTERAN DAN KESEHATAN</h2>
-						<h3>RUMAH SAKIT BHAYANGKARA TK. III NGANJUK</h3>
+						<h3>RUMAH SAKIT BHAYANGKARA TK III NGANJUK</h3>
 					</div>
 					<div style="width: 80px; flex-shrink: 0;"></div>
 				</div>
@@ -379,7 +379,7 @@ export const getSlipGajiPDFBlob = async (gajiData, pegawaiData) => {
     pdf.text("BIDANG KEDOKTERAN DAN KESEHATAN", headerX, y, { align: "center" });
     y += 7;
     pdf.setFontSize(11);
-    pdf.text("RUMAH SAKIT BHAYANGKARA TK. III NGANJUK", headerX, y, { align: "center" });
+    pdf.text("RUMAH SAKIT BHAYANGKARA TK III NGANJUK", headerX, y, { align: "center" });
     y += 8;
     pdf.setLineWidth(0.5);
     pdf.line(20, y, pageWidth - 20, y);

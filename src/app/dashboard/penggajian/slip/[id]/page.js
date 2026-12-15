@@ -294,7 +294,7 @@ function SlipGajiHTML({ gajiData, pegawaiData }) {
 				<div className="flex-1 text-center">
 					<h1 className="text-xl font-bold mb-1">POLRI DAERAH JAWA TIMUR</h1>
 					<h2 className="text-lg font-bold mb-1">BIDANG KEDOKTERAN DAN KESEHATAN</h2>
-					<h3 className="text-base font-bold mt-1">RUMAH SAKIT BHAYANGKARA TK. III NGANJUK</h3>
+					<h3 className="text-base font-bold mt-1">RUMAH SAKIT BHAYANGKARA TK III NGANJUK</h3>
 				</div>
 				<div className="w-20 flex-shrink-0"></div>
 			</div>

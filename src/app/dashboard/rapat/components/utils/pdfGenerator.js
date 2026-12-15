@@ -253,7 +253,7 @@ export const generatePrintHTML = (filterDate, rapatList) => {
 				<div class="col-5 text-center fw-bold" style="font-size: 12pt;">
 					POLRI DAERAH JAWA TIMUR<br>
 					BIDANG KEDOKTERAN DAN KESEHATAN<br>
-					<u>RUMAH SAKIT BHAYANGKARA TK. III NGANJUK</u>
+					<u>RUMAH SAKIT BHAYANGKARA TK III NGANJUK</u>
 				</div>
 				<div class="col"></div>
 				<div class="col"></div>
@@ -325,7 +325,7 @@ export const generatePrintHTML = (filterDate, rapatList) => {
 			<div class="row pt-3">
 				<div class="col-6 text-center" style="font-size: 12pt;">
 					Mengetahui<br>
-					KEPALA RUMAH SAKIT BHAYANGKARA TK.III NGANJUK<br><br><br><br><br>
+					KEPALA RUMAH SAKIT BHAYANGKARA TK III NGANJUK<br><br><br><br><br>
 					drg. WAHYU ARI PRANANTO, M.A.R.S.<br>
 					<span style="text-decoration: overline;">AJUN KOMISARIS BESAR POLISI NRP 76030927</span>
 				</div>
@@ -384,7 +384,7 @@ export const generateDaftarHadirHTML = (filterDate, rapatList) => {
 				<div style="width: 41.66%; text-align: center; font-weight: bold; font-size: 12pt;">
 					POLRI DAERAH JAWA TIMUR<br>
 					BIDANG KEDOKTERAN DAN KESEHATAN<br>
-					<u>RUMAH SAKIT BHAYANGKARA TK. III NGANJUK</u>
+					<u>RUMAH SAKIT BHAYANGKARA TK III NGANJUK</u>
 				</div>
 				<div style="width: 29.17%;"></div>
 				<div style="width: 29.17%;"></div>
@@ -463,7 +463,7 @@ export const generateDaftarHadirHTML = (filterDate, rapatList) => {
 				<div style="display: flex; width: 100%;">
 					<div style="width: 50%; text-align: center; font-size: 12pt;">
 						Mengetahui<br>
-						KEPALA RUMAH SAKIT BHAYANGKARA TK.III NGANJUK<br><br><br><br><br>
+						KEPALA RUMAH SAKIT BHAYANGKARA TK III NGANJUK<br><br><br><br><br>
 						drg. WAHYU ARI PRANANTO, M.A.R.S.<br>
 						<span style="text-decoration: overline;">AJUN KOMISARIS BESAR POLISI NRP 76030927</span>
 					</div>

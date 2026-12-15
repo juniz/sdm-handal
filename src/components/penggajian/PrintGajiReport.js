@@ -48,15 +48,15 @@ const drawReportHeader = (pdf, title, periodeBulan, periodeTahun, subLabel = nul
     pdf.setFont("helvetica", "bold");
     pdf.text("POLRI DAERAH JAWA TIMUR", pdf.internal.pageSize.width / 4, 15, { align: "center" });
     pdf.text("BIDANG KEDOKTERAN DAN KESEHATAN", pdf.internal.pageSize.width / 4, 20, { align: "center" });
-    pdf.text("RUMAH SAKIT BHAYANGKARA TK. III NGANJUK", pdf.internal.pageSize.width / 4, 25, { align: "center" });
-    const textWidth = pdf.getTextWidth("RUMAH SAKIT BHAYANGKARA TK. III NGANJUK");
+    pdf.text("RUMAH SAKIT BHAYANGKARA TK III NGANJUK", pdf.internal.pageSize.width / 4, 25, { align: "center" });
+    const textWidth = pdf.getTextWidth("RUMAH SAKIT BHAYANGKARA TK III NGANJUK");
     pdf.setLineWidth(0.2);
     pdf.line(pdf.internal.pageSize.width / 4 - textWidth / 2, 26, pdf.internal.pageSize.width / 4 + textWidth / 2, 26);
 
     pdf.setFontSize(10);
     pdf.text(title, pdf.internal.pageSize.width / 2, 38, { align: "center" });
     pdf.text(`BULAN ${periodeBulan} ${periodeTahun}`, pdf.internal.pageSize.width / 2, 44, { align: "center" });
-    pdf.text("RUMAH SAKIT BHAYANGKARA TK. III NGANJUK", pdf.internal.pageSize.width / 2, 50, { align: "center" });
+    pdf.text("RUMAH SAKIT BHAYANGKARA TK III NGANJUK", pdf.internal.pageSize.width / 2, 50, { align: "center" });
 
     if (subLabel) {
         pdf.setFontSize(10);
@@ -111,7 +111,7 @@ const drawSignatureBlock = (pdf, settings) => {
 
     pdf.text("MENGETAHUI", leftX, currentY, { align: "center" });
     pdf.setFont("helvetica", "bold");
-    pdf.text("KEPALA RUMAH SAKIT BHAYANGKARA TK. III NGANJUK", leftX, currentY + 5, { align: "center", maxWidth: 75 });
+    pdf.text("KEPALA RUMAH SAKIT BHAYANGKARA TK III NGANJUK", leftX, currentY + 5, { align: "center", maxWidth: 75 });
 
     pdf.setLineWidth(0.2);
     pdf.line(20, currentY + 40, 90, currentY + 40);
