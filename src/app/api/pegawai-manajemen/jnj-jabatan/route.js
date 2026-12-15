@@ -1,28 +1,55 @@
 import { NextResponse } from "next/server";
-import { select, insert, update, delete_ } from "@/lib/db-helper";
-import { getUser } from "@/lib/auth";
+import { gqlServer, requireAuthToken } from "@/lib/gql-server";
+import {
+	handleRouteError,
+	invalidPayloadResponse,
+	parseJsonBody,
+	toFloat,
+	toInt,
+} from "@/lib/pegawai-proxy";
+
+const JNJ_JABATAN_LIST_QUERY = `
+	query GetJnjJabatanList {
+		jnjJabatanList {
+			kode
+			nama
+			tnj
+			indek
+		}
+	}
+`;
+
+const CREATE_JNJ_JABATAN_MUTATION = `
+	mutation CreateJnjJabatan($input: CreateJnjJabatanInput!) {
+		createJnjJabatan(input: $input)
+	}
+`;
+
+const UPDATE_JNJ_JABATAN_MUTATION = `
+	mutation UpdateJnjJabatan($input: UpdateJnjJabatanInput!) {
+		updateJnjJabatan(input: $input)
+	}
+`;
+
+const DELETE_JNJ_JABATAN_MUTATION = `
+	mutation DeleteJnjJabatan($kode: String!) {
+		deleteJnjJabatan(kode: $kode)
+	}
+`;
 
 // GET - List jnj_jabatan
-export async function GET(request) {
+export async function GET() {
 	try {
-		const user = await getUser();
-		if (!user) {
-			return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-		}
-
-		const data = await select({
-			table: "jnj_jabatan",
-			fields: ["kode", "nama", "tnj", "indek"],
-			orderBy: "indek",
-			order: "ASC",
+		const data = await gqlServer(JNJ_JABATAN_LIST_QUERY);
+		return NextResponse.json({
+			status: "success",
+			data: data?.jnjJabatanList || [],
 		});
-
-		return NextResponse.json({ status: "success", data });
 	} catch (error) {
-		console.error("Error fetching jnj_jabatan:", error);
-		return NextResponse.json(
-			{ message: "Terjadi kesalahan saat mengambil data jenis jabatan" },
-			{ status: 500 }
+		return handleRouteError(
+			error,
+			"Error fetching jnj_jabatan",
+			"Terjadi kesalahan saat mengambil data jenis jabatan"
 		);
 	}
 }
@@ -30,13 +57,11 @@ export async function GET(request) {
 // POST - Tambah jnj_jabatan
 export async function POST(request) {
 	try {
-		const user = await getUser();
-		if (!user) {
-			return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-		}
+		await requireAuthToken();
+		const body = await parseJsonBody(request);
+		if (!body) return invalidPayloadResponse();
 
-		const { kode, nama, tnj, indek } = await request.json();
-
+		const { kode, nama, tnj, indek } = body;
 		if (!kode || !nama) {
 			return NextResponse.json(
 				{ message: "Kode dan nama harus diisi" },
@@ -44,25 +69,23 @@ export async function POST(request) {
 			);
 		}
 
-		await insert({
-			table: "jnj_jabatan",
-			data: {
-				kode,
-				nama,
-				tnj: parseFloat(tnj) || 0,
-				indek: parseInt(indek) ?? 0,
-			},
-		});
+		const input = { kode, nama };
+		const parsedTnj = toFloat(tnj);
+		const parsedIndek = toInt(indek);
+		if (parsedTnj !== undefined) input.tnj = parsedTnj;
+		if (parsedIndek !== undefined) input.indek = parsedIndek;
+
+		await gqlServer(CREATE_JNJ_JABATAN_MUTATION, { input });
 
 		return NextResponse.json({
 			status: "success",
 			message: "Jenis jabatan berhasil ditambahkan",
 		});
 	} catch (error) {
-		console.error("Error creating jnj_jabatan:", error);
-		return NextResponse.json(
-			{ message: "Terjadi kesalahan saat menambah jenis jabatan" },
-			{ status: 500 }
+		return handleRouteError(
+			error,
+			"Error creating jnj_jabatan",
+			"Terjadi kesalahan saat menambah jenis jabatan"
 		);
 	}
 }
@@ -70,13 +93,11 @@ export async function POST(request) {
 // PUT - Update jnj_jabatan
 export async function PUT(request) {
 	try {
-		const user = await getUser();
-		if (!user) {
-			return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-		}
+		await requireAuthToken();
+		const body = await parseJsonBody(request);
+		if (!body) return invalidPayloadResponse();
 
-		const { kode, nama, tnj, indek } = await request.json();
-
+		const { kode, nama, tnj, indek } = body;
 		if (!kode) {
 			return NextResponse.json(
 				{ message: "Kode harus diisi" },
@@ -84,33 +105,41 @@ export async function PUT(request) {
 			);
 		}
 
-		const data = {};
-		if (nama !== undefined) data.nama = nama;
-		if (tnj !== undefined) data.tnj = parseFloat(tnj);
-		if (indek !== undefined) data.indek = parseInt(indek);
+		const input = { kode };
+		let hasUpdate = false;
+		if (nama !== undefined) {
+			input.nama = nama;
+			hasUpdate = true;
+		}
+		const parsedTnj = toFloat(tnj);
+		if (parsedTnj !== undefined) {
+			input.tnj = parsedTnj;
+			hasUpdate = true;
+		}
+		const parsedIndek = toInt(indek);
+		if (parsedIndek !== undefined) {
+			input.indek = parsedIndek;
+			hasUpdate = true;
+		}
 
-		if (Object.keys(data).length === 0) {
+		if (!hasUpdate) {
 			return NextResponse.json(
 				{ message: "Tidak ada data yang diupdate" },
 				{ status: 400 }
 			);
 		}
 
-		await update({
-			table: "jnj_jabatan",
-			data,
-			where: { kode },
-		});
+		await gqlServer(UPDATE_JNJ_JABATAN_MUTATION, { input });
 
 		return NextResponse.json({
 			status: "success",
 			message: "Jenis jabatan berhasil diupdate",
 		});
 	} catch (error) {
-		console.error("Error updating jnj_jabatan:", error);
-		return NextResponse.json(
-			{ message: "Terjadi kesalahan saat mengupdate jenis jabatan" },
-			{ status: 500 }
+		return handleRouteError(
+			error,
+			"Error updating jnj_jabatan",
+			"Terjadi kesalahan saat mengupdate jenis jabatan"
 		);
 	}
 }
@@ -118,11 +147,7 @@ export async function PUT(request) {
 // DELETE - Hapus jnj_jabatan
 export async function DELETE(request) {
 	try {
-		const user = await getUser();
-		if (!user) {
-			return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-		}
-
+		await requireAuthToken();
 		const { searchParams } = new URL(request.url);
 		const kode = searchParams.get("kode");
 
@@ -133,17 +158,17 @@ export async function DELETE(request) {
 			);
 		}
 
-		await delete_({ table: "jnj_jabatan", where: { kode } });
+		await gqlServer(DELETE_JNJ_JABATAN_MUTATION, { kode });
 
 		return NextResponse.json({
 			status: "success",
 			message: "Jenis jabatan berhasil dihapus",
 		});
 	} catch (error) {
-		console.error("Error deleting jnj_jabatan:", error);
-		return NextResponse.json(
-			{ message: "Terjadi kesalahan saat menghapus jenis jabatan" },
-			{ status: 500 }
+		return handleRouteError(
+			error,
+			"Error deleting jnj_jabatan",
+			"Terjadi kesalahan saat menghapus jenis jabatan"
 		);
 	}
 }

@@ -1,28 +1,56 @@
 import { NextResponse } from "next/server";
-import { select, insert, update, delete_ } from "@/lib/db-helper";
-import { getUser } from "@/lib/auth";
+import { gqlServer, requireAuthToken } from "@/lib/gql-server";
+import {
+	handleRouteError,
+	invalidPayloadResponse,
+	parseJsonBody,
+	toFloat,
+	toInt,
+} from "@/lib/pegawai-proxy";
+
+const PENDIDIKAN_LIST_QUERY = `
+	query GetPendidikanList {
+		pendidikanList {
+			tingkat
+			indek
+			gapok1
+			kenaikan
+			maksimal
+		}
+	}
+`;
+
+const CREATE_PENDIDIKAN_MUTATION = `
+	mutation CreatePendidikan($input: CreatePendidikanInput!) {
+		createPendidikan(input: $input)
+	}
+`;
+
+const UPDATE_PENDIDIKAN_MUTATION = `
+	mutation UpdatePendidikan($input: UpdatePendidikanInput!) {
+		updatePendidikan(input: $input)
+	}
+`;
+
+const DELETE_PENDIDIKAN_MUTATION = `
+	mutation DeletePendidikan($tingkat: String!) {
+		deletePendidikan(tingkat: $tingkat)
+	}
+`;
 
 // GET - List pendidikan
-export async function GET(request) {
+export async function GET() {
 	try {
-		const user = await getUser();
-		if (!user) {
-			return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-		}
-
-		const data = await select({
-			table: "pendidikan",
-			fields: ["tingkat", "indek", "gapok1", "kenaikan", "maksimal"],
-			orderBy: "indek",
-			order: "ASC",
+		const data = await gqlServer(PENDIDIKAN_LIST_QUERY);
+		return NextResponse.json({
+			status: "success",
+			data: data?.pendidikanList || [],
 		});
-
-		return NextResponse.json({ status: "success", data });
 	} catch (error) {
-		console.error("Error fetching pendidikan:", error);
-		return NextResponse.json(
-			{ message: "Terjadi kesalahan saat mengambil data pendidikan" },
-			{ status: 500 }
+		return handleRouteError(
+			error,
+			"Error fetching pendidikan",
+			"Terjadi kesalahan saat mengambil data pendidikan"
 		);
 	}
 }
@@ -30,13 +58,11 @@ export async function GET(request) {
 // POST - Tambah pendidikan
 export async function POST(request) {
 	try {
-		const user = await getUser();
-		if (!user) {
-			return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-		}
+		await requireAuthToken();
+		const body = await parseJsonBody(request);
+		if (!body) return invalidPayloadResponse();
 
-		const { tingkat, indek, gapok1, kenaikan, maksimal } = await request.json();
-
+		const { tingkat, indek, gapok1, kenaikan, maksimal } = body;
 		if (!tingkat) {
 			return NextResponse.json(
 				{ message: "Tingkat pendidikan harus diisi" },
@@ -44,26 +70,27 @@ export async function POST(request) {
 			);
 		}
 
-		await insert({
-			table: "pendidikan",
-			data: {
-				tingkat,
-				indek: parseInt(indek) ?? 0,
-				gapok1: parseFloat(gapok1) || 0,
-				kenaikan: parseFloat(kenaikan) || 0,
-				maksimal: parseInt(maksimal) ?? 0,
-			},
-		});
+		const input = { tingkat };
+		const parsedIndek = toInt(indek);
+		const parsedGapok1 = toFloat(gapok1);
+		const parsedKenaikan = toFloat(kenaikan);
+		const parsedMaksimal = toInt(maksimal);
+		if (parsedIndek !== undefined) input.indek = parsedIndek;
+		if (parsedGapok1 !== undefined) input.gapok1 = parsedGapok1;
+		if (parsedKenaikan !== undefined) input.kenaikan = parsedKenaikan;
+		if (parsedMaksimal !== undefined) input.maksimal = parsedMaksimal;
+
+		await gqlServer(CREATE_PENDIDIKAN_MUTATION, { input });
 
 		return NextResponse.json({
 			status: "success",
 			message: "Pendidikan berhasil ditambahkan",
 		});
 	} catch (error) {
-		console.error("Error creating pendidikan:", error);
-		return NextResponse.json(
-			{ message: "Terjadi kesalahan saat menambah pendidikan" },
-			{ status: 500 }
+		return handleRouteError(
+			error,
+			"Error creating pendidikan",
+			"Terjadi kesalahan saat menambah pendidikan"
 		);
 	}
 }
@@ -71,13 +98,11 @@ export async function POST(request) {
 // PUT - Update pendidikan
 export async function PUT(request) {
 	try {
-		const user = await getUser();
-		if (!user) {
-			return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-		}
+		await requireAuthToken();
+		const body = await parseJsonBody(request);
+		if (!body) return invalidPayloadResponse();
 
-		const { tingkat, indek, gapok1, kenaikan, maksimal } = await request.json();
-
+		const { tingkat, indek, gapok1, kenaikan, maksimal } = body;
 		if (!tingkat) {
 			return NextResponse.json(
 				{ message: "Tingkat pendidikan harus diisi" },
@@ -85,34 +110,47 @@ export async function PUT(request) {
 			);
 		}
 
-		const data = {};
-		if (indek !== undefined) data.indek = parseInt(indek);
-		if (gapok1 !== undefined) data.gapok1 = parseFloat(gapok1);
-		if (kenaikan !== undefined) data.kenaikan = parseFloat(kenaikan);
-		if (maksimal !== undefined) data.maksimal = parseInt(maksimal);
+		const input = { tingkat };
+		let hasUpdate = false;
+		const parsedIndek = toInt(indek);
+		const parsedGapok1 = toFloat(gapok1);
+		const parsedKenaikan = toFloat(kenaikan);
+		const parsedMaksimal = toInt(maksimal);
+		if (parsedIndek !== undefined) {
+			input.indek = parsedIndek;
+			hasUpdate = true;
+		}
+		if (parsedGapok1 !== undefined) {
+			input.gapok1 = parsedGapok1;
+			hasUpdate = true;
+		}
+		if (parsedKenaikan !== undefined) {
+			input.kenaikan = parsedKenaikan;
+			hasUpdate = true;
+		}
+		if (parsedMaksimal !== undefined) {
+			input.maksimal = parsedMaksimal;
+			hasUpdate = true;
+		}
 
-		if (Object.keys(data).length === 0) {
+		if (!hasUpdate) {
 			return NextResponse.json(
 				{ message: "Tidak ada data yang diupdate" },
 				{ status: 400 }
 			);
 		}
 
-		await update({
-			table: "pendidikan",
-			data,
-			where: { tingkat },
-		});
+		await gqlServer(UPDATE_PENDIDIKAN_MUTATION, { input });
 
 		return NextResponse.json({
 			status: "success",
 			message: "Pendidikan berhasil diupdate",
 		});
 	} catch (error) {
-		console.error("Error updating pendidikan:", error);
-		return NextResponse.json(
-			{ message: "Terjadi kesalahan saat mengupdate pendidikan" },
-			{ status: 500 }
+		return handleRouteError(
+			error,
+			"Error updating pendidikan",
+			"Terjadi kesalahan saat mengupdate pendidikan"
 		);
 	}
 }
@@ -120,11 +158,7 @@ export async function PUT(request) {
 // DELETE - Hapus pendidikan
 export async function DELETE(request) {
 	try {
-		const user = await getUser();
-		if (!user) {
-			return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-		}
-
+		await requireAuthToken();
 		const { searchParams } = new URL(request.url);
 		const tingkat = searchParams.get("tingkat");
 
@@ -135,17 +169,17 @@ export async function DELETE(request) {
 			);
 		}
 
-		await delete_({ table: "pendidikan", where: { tingkat } });
+		await gqlServer(DELETE_PENDIDIKAN_MUTATION, { tingkat });
 
 		return NextResponse.json({
 			status: "success",
 			message: "Pendidikan berhasil dihapus",
 		});
 	} catch (error) {
-		console.error("Error deleting pendidikan:", error);
-		return NextResponse.json(
-			{ message: "Terjadi kesalahan saat menghapus pendidikan" },
-			{ status: 500 }
+		return handleRouteError(
+			error,
+			"Error deleting pendidikan",
+			"Terjadi kesalahan saat menghapus pendidikan"
 		);
 	}
 }
