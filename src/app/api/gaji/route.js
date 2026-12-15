@@ -1,87 +1,85 @@
 import { NextResponse } from "next/server";
-import { getUser } from "@/lib/auth";
-import { rawQuery } from "@/lib/db-helper";
+import { gqlServer, requireAuthToken } from "@/lib/gql-server";
+import { handleGajiError, toInt } from "@/lib/gaji-proxy";
+
+const MY_GAJI_LIST_QUERY = `
+	query MyGajiList($filter: MyGajiFilterInput) {
+		myGajiList(filter: $filter) {
+			id
+			nik
+			nama
+			jbtn
+			departemen
+			departemenName
+			periodeTahun
+			periodeBulan
+			jenis
+			gaji
+			gajiOriginal
+			bpjsKesehatan
+			bpjsKetenagakerjaan
+			bpjsKesehatanNominal
+			bpjsKetenagakerjaanNominal
+			tandaTangan
+			uploadedBy
+			uploadedAt
+			createdAt
+			updatedAt
+		}
+	}
+`;
 
 // GET - Ambil data gaji
 export async function GET(request) {
 	try {
-		const user = await getUser();
-		if (!user) {
-			return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-		}
+		await requireAuthToken();
 
-		const userId = user.username;
 		const { searchParams } = new URL(request.url);
-		const periodeTahun = searchParams.get("periode_tahun");
-		const periodeBulan = searchParams.get("periode_bulan");
+		const rawTahun = searchParams.get("periode_tahun");
+		const rawBulan = searchParams.get("periode_bulan");
 		const search = searchParams.get("search");
 
+		const periodeTahun = rawTahun ? toInt(rawTahun) : undefined;
+		const periodeBulan = rawBulan ? toInt(rawBulan) : undefined;
 
-		// Ambil data gaji untuk user yang sedang login
-		let whereConditions = ["gp.nik = ?"];
-		let queryParams = [userId];
-
-		if (periodeTahun) {
-			whereConditions.push("gp.periode_tahun = ?");
-			queryParams.push(parseInt(periodeTahun));
-		}
-		if (periodeBulan) {
-			whereConditions.push("gp.periode_bulan = ?");
-			queryParams.push(parseInt(periodeBulan));
+		if ((rawTahun && periodeTahun === undefined) || (rawBulan && periodeBulan === undefined)) {
+			return NextResponse.json(
+				{ message: "Parameter periode tidak valid" },
+				{ status: 400 }
+			);
 		}
 
-		// Search hanya berlaku untuk nama/notes, tapi tetap dalam lingkup user ini
-		// (optional: jika search digunakan untuk filter catatan dll)
-		if (search) {
-			// Search logic bisa disesuaikan, tapi karena hanya data sendiri, mungkin tidak terlalu kritikal
-			// jika ingin search berdasarkan field lain
-		}
+		const filter = {};
+		if (periodeTahun !== undefined) filter.periodeTahun = periodeTahun;
+		if (periodeBulan !== undefined) filter.periodeBulan = periodeBulan;
+		if (search) filter.search = search;
 
-		const whereClause = "WHERE " + whereConditions.join(" AND ");
-
-		const gajiData = await rawQuery(
-			`
-			SELECT 
-				gp.*,
-				p.nama,
-				p.jbtn,
-				p.departemen,
-				d.nama as departemen_name,
-				gv.tanda_tangan,
-				COALESCE(gpm.bpjs_kesehatan, 0) as bpjs_kesehatan,
-				COALESCE(gpm.bpjs_ketenagakerjaan, 0) as bpjs_ketenagakerjaan
-			FROM gaji_pegawai gp
-			LEFT JOIN pegawai p ON gp.nik = p.nik
-			LEFT JOIN departemen d ON p.departemen = d.dep_id
-			LEFT JOIN gaji_validasi gv ON gp.id = gv.gaji_id
-			LEFT JOIN gaji_pegawai_mapping gpm ON gp.nik = gpm.nik
-			${whereClause}
-			ORDER BY gp.periode_tahun DESC, gp.periode_bulan DESC
-		`,
-			queryParams
-		);
-
-		// Terapkan potongan BPJS jika tipe GAJI
-		const formattedGajiData = gajiData.map((item) => {
-			const isGaji = item.jenis && item.jenis.toString().trim().toUpperCase() === "GAJI";
-			const bpjsKes = isGaji ? parseFloat(item.bpjs_kesehatan || 0) : 0;
-			const bpjsTK = isGaji ? parseFloat(item.bpjs_ketenagakerjaan || 0) : 0;
-
-			if (isGaji) {
-				return {
-					...item,
-					gaji_original: item.gaji,
-					gaji: parseFloat(item.gaji) - (bpjsKes + bpjsTK),
-					bpjs_kesehatan_nominal: bpjsKes,
-					bpjs_ketenagakerjaan_nominal: bpjsTK
-				};
-			}
-			return {
-				...item,
-				bpjs_kesehatan_nominal: 0,
-				bpjs_ketenagakerjaan_nominal: 0
-			};
+		const data = await gqlServer(MY_GAJI_LIST_QUERY, {
+			filter: Object.keys(filter).length > 0 ? filter : undefined,
 		});
+
+		const formattedGajiData = (data?.myGajiList || []).map((item) => ({
+			id: item.id,
+			nik: item.nik,
+			nama: item.nama ?? null,
+			jbtn: item.jbtn ?? null,
+			departemen: item.departemen ?? null,
+			departemen_name: item.departemenName ?? null,
+			periode_tahun: item.periodeTahun,
+			periode_bulan: item.periodeBulan,
+			jenis: item.jenis,
+			gaji: item.gaji,
+			...(item.gajiOriginal != null ? { gaji_original: item.gajiOriginal } : {}),
+			bpjs_kesehatan: item.bpjsKesehatan,
+			bpjs_ketenagakerjaan: item.bpjsKetenagakerjaan,
+			bpjs_kesehatan_nominal: item.bpjsKesehatanNominal,
+			bpjs_ketenagakerjaan_nominal: item.bpjsKetenagakerjaanNominal,
+			tanda_tangan: item.tandaTangan ?? null,
+			uploaded_by: item.uploadedBy ?? null,
+			uploaded_at: item.uploadedAt ?? null,
+			created_at: item.createdAt ?? null,
+			updated_at: item.updatedAt ?? null,
+		}));
 
 		return NextResponse.json({
 			status: 200,
@@ -89,12 +87,10 @@ export async function GET(request) {
 			data: formattedGajiData,
 		});
 	} catch (error) {
-		console.error("Error fetching gaji:", error);
-		return NextResponse.json(
-			{ message: "Terjadi kesalahan saat mengambil data gaji" },
-			{ status: 500 }
+		return handleGajiError(
+			error,
+			"Error fetching gaji",
+			"Terjadi kesalahan saat mengambil data gaji"
 		);
 	}
 }
-
-

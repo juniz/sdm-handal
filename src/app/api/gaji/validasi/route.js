@@ -1,67 +1,101 @@
 import { NextResponse } from "next/server";
-import { getUser } from "@/lib/auth";
-import { rawQuery } from "@/lib/db-helper";
-import { createConnection } from "@/lib/db";
+import { gqlServer, requireAuthToken } from "@/lib/gql-server";
+import { handleGajiError, parseJsonBody, toInt } from "@/lib/gaji-proxy";
+
+const MY_GAJI_VALIDASI_QUERY = `
+	query MyGajiValidasiList($periodeTahun: Int, $periodeBulan: Int) {
+		myGajiValidasiList(periodeTahun: $periodeTahun, periodeBulan: $periodeBulan) {
+			id
+			nik
+			namaPegawai
+			periodeTahun
+			periodeBulan
+			jenis
+			nominal
+			gajiOriginal
+			isValidated
+			validasiId
+			tandaTangan
+			catatan
+			signedAt
+			jbtn
+			departemen
+			departemenName
+			status
+			validatedBy
+			validatedAt
+		}
+	}
+`;
+
+const SIGN_GAJI_MUTATION = `
+	mutation SignGaji($input: SignGajiInput!) {
+		signGaji(input: $input)
+	}
+`;
 
 // GET - Ambil data validasi gaji
 export async function GET(request) {
 	try {
-		const user = await getUser();
-		if (!user) {
-			return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-		}
+		await requireAuthToken();
 
 		const { searchParams } = new URL(request.url);
-		const periode_tahun = searchParams.get("periode_tahun");
-		const periode_bulan = searchParams.get("periode_bulan");
+		const rawTahun = searchParams.get("periode_tahun");
+		const rawBulan = searchParams.get("periode_bulan");
 		const nik = searchParams.get("nik");
 
-		let query = `
-			SELECT 
-				gv.*,
-				gp.gaji,
-				p.nik,
-				p.nama,
-				p.jbtn,
-				p.departemen,
-				d.nama as departemen_name
-			FROM gaji_validasi gv
-			LEFT JOIN gaji_pegawai gp ON gv.gaji_id = gp.id
-			LEFT JOIN pegawai p ON gv.nik = p.nik
-			LEFT JOIN departemen d ON p.departemen = d.dep_id
-			WHERE 1=1
-		`;
+		const periodeTahun = rawTahun ? toInt(rawTahun) : undefined;
+		const periodeBulan = rawBulan ? toInt(rawBulan) : undefined;
 
-		const params = [];
-
-		if (periode_tahun) {
-			query += " AND gv.periode_tahun = ?";
-			params.push(parseInt(periode_tahun));
+		if ((rawTahun && periodeTahun === undefined) || (rawBulan && periodeBulan === undefined)) {
+			return NextResponse.json(
+				{ message: "Parameter periode tidak valid" },
+				{ status: 400 }
+			);
 		}
 
-		if (periode_bulan) {
-			query += " AND gv.periode_bulan = ?";
-			params.push(parseInt(periode_bulan));
-		}
+		const gqlData = await gqlServer(MY_GAJI_VALIDASI_QUERY, {
+			...(periodeTahun !== undefined ? { periodeTahun } : {}),
+			...(periodeBulan !== undefined ? { periodeBulan } : {}),
+		});
 
-		if (nik) {
-			query += " AND gv.nik = ?";
-			params.push(nik);
-		}
-
-		query += " ORDER BY gv.signed_at DESC";
-
-		const result = await rawQuery(query, params);
+		const rows = (gqlData?.myGajiValidasiList || [])
+			.filter((item) => item.isValidated || item.validasiId != null)
+			.filter((item) => !nik || item.nik === nik)
+			.map((item) => ({
+				id: item.validasiId,
+				gaji_id: item.id,
+				nik: item.nik,
+				periode_tahun: item.periodeTahun,
+				periode_bulan: item.periodeBulan,
+				jenis: item.jenis,
+				tanda_tangan: item.tandaTangan ?? null,
+				status: item.status ?? null,
+				catatan: item.catatan ?? null,
+				signed_at: item.signedAt ?? null,
+				validated_by: item.validatedBy ?? null,
+				validated_at: item.validatedAt ?? null,
+				gaji: item.gajiOriginal ?? item.nominal,
+				nama: item.namaPegawai,
+				jbtn: item.jbtn ?? null,
+				departemen: item.departemen ?? null,
+				departemen_name: item.departemenName ?? null,
+			}))
+			.sort((a, b) => {
+				const ta = a.signed_at ? Date.parse(a.signed_at) : 0;
+				const tb = b.signed_at ? Date.parse(b.signed_at) : 0;
+				return tb - ta;
+			});
 
 		return NextResponse.json({
 			success: true,
-			data: result,
+			data: rows,
 		});
 	} catch (error) {
-		console.error("Error fetching validasi gaji:", error);
-		return NextResponse.json(
-			{ message: "Terjadi kesalahan saat mengambil data validasi" },
-			{ status: 500 }
+		return handleGajiError(
+			error,
+			"Error fetching validasi gaji",
+			"Terjadi kesalahan saat mengambil data validasi"
 		);
 	}
 }
@@ -69,137 +103,41 @@ export async function GET(request) {
 // POST - Buat validasi gaji baru (tanda tangan pegawai)
 export async function POST(request) {
 	try {
-		const user = await getUser();
-		if (!user) {
-			return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+		await requireAuthToken();
+
+		const body = await parseJsonBody(request);
+		if (!body) {
+			return NextResponse.json({ message: "Payload tidak valid" }, { status: 400 });
 		}
 
-		const { gaji_id, tanda_tangan, catatan } = await request.json();
+		const gajiId = toInt(body.gaji_id);
+		const tandaTangan = body.tanda_tangan;
 
-		if (!gaji_id || !tanda_tangan) {
+		if (!gajiId || !tandaTangan) {
 			return NextResponse.json(
 				{ message: "Gaji ID dan tanda tangan wajib diisi" },
 				{ status: 400 }
 			);
 		}
 
-		// Ambil data gaji
-		const gajiData = await rawQuery(
-			`
-			SELECT gp.*, p.nik
-			FROM gaji_pegawai gp
-			LEFT JOIN pegawai p ON gp.nik = p.nik
-			WHERE gp.id = ?
-		`,
-			[parseInt(gaji_id)]
-		);
+		await gqlServer(SIGN_GAJI_MUTATION, {
+			input: {
+				gajiId,
+				tandaTangan: String(tandaTangan),
+				catatan: body.catatan || undefined,
+			},
+		});
 
-		if (gajiData.length === 0) {
-			return NextResponse.json(
-				{ message: "Data gaji tidak ditemukan" },
-				{ status: 404 }
-			);
-		}
-
-		const gaji = gajiData[0];
-
-		// Validasi: user hanya bisa tanda tangan gaji sendiri
-		if (gaji.nik !== user.username) {
-			return NextResponse.json(
-				{ message: "Anda hanya dapat menandatangani gaji sendiri" },
-				{ status: 403 }
-			);
-		}
-
-		// Cek apakah sudah ada validasi untuk gaji ini
-		const existingValidasi = await rawQuery(
-			`
-			SELECT id FROM gaji_validasi 
-			WHERE gaji_id = ?
-		`,
-			[parseInt(gaji_id)]
-		);
-
-		if (existingValidasi.length > 0) {
-			return NextResponse.json(
-				{ message: "Anda sudah menandatangani gaji ini" },
-				{ status: 400 }
-			);
-		}
-
-		// Insert validasi baru dalam transaction
-		const connection = await createConnection();
-		await connection.beginTransaction();
-
-		try {
-			// Insert validasi baru
-			const [insertResult] = await connection.execute(
-				`
-				INSERT INTO gaji_validasi (
-					gaji_id,
-					nik,
-					periode_tahun,
-					periode_bulan,
-					jenis,
-					tanda_tangan,
-					catatan
-				) VALUES (?, ?, ?, ?, ?, ?, ?)
-			`,
-				[
-					parseInt(gaji_id),
-					gaji.nik,
-					gaji.periode_tahun,
-					gaji.periode_bulan,
-					gaji.jenis,
-					tanda_tangan,
-					catatan || null,
-				]
-			);
-
-			const validasiId = insertResult.insertId;
-
-			// Insert ke history untuk audit trail
-			await connection.execute(
-				`
-				INSERT INTO gaji_validasi_history (
-					validasi_id,
-					gaji_id,
-					nik,
-					catatan,
-					changed_by,
-					change_type
-				) VALUES (?, ?, ?, ?, ?, 'CREATE')
-			`,
-				[
-					validasiId,
-					parseInt(gaji_id),
-					gaji.nik,
-					catatan || null,
-					user.username,
-				]
-			);
-
-			await connection.commit();
-
-			return NextResponse.json({
-				success: true,
-				message: "Tanda tangan berhasil disimpan",
-				data: {
-					id: validasiId,
-				},
-			});
-		} catch (error) {
-			await connection.rollback();
-			throw error;
-		} finally {
-			await connection.end();
-		}
+		return NextResponse.json({
+			success: true,
+			message: "Tanda tangan berhasil disimpan",
+			data: null,
+		});
 	} catch (error) {
-		console.error("Error creating validasi gaji:", error);
-		return NextResponse.json(
-			{ message: "Terjadi kesalahan saat menyimpan tanda tangan" },
-			{ status: 500 }
+		return handleGajiError(
+			error,
+			"Error creating validasi gaji",
+			"Terjadi kesalahan saat menyimpan tanda tangan"
 		);
 	}
 }
-

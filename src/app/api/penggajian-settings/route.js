@@ -1,31 +1,48 @@
 import { NextResponse } from "next/server";
-import { getUser } from "@/lib/auth";
-import { rawQuery } from "@/lib/db-helper";
+import { gqlServer, requireAuthToken } from "@/lib/gql-server";
+import {
+	PENGGAJIAN_SETTINGS_GQL_FIELDS,
+	gajiAdminError,
+	handleGajiAdminError,
+	mapPenggajianSettings,
+	parseJsonBody,
+} from "@/lib/gaji-proxy";
+
+const PENGGAJIAN_SETTINGS_QUERY = `
+	query PenggajianSettings {
+		penggajianSettings {
+			${PENGGAJIAN_SETTINGS_GQL_FIELDS}
+		}
+	}
+`;
+
+const SAVE_PENGGAJIAN_SETTINGS_MUTATION = `
+	mutation SavePenggajianSettings($input: SavePenggajianSettingsInput!) {
+		savePenggajianSettings(input: $input)
+	}
+`;
 
 /**
  * @route GET /api/penggajian-settings
  * @description Ambil data pengaturan penggajian terbaru
  */
 export async function GET() {
-    try {
-        const user = await getUser();
-        if (!user) {
-            return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-        }
+	try {
+		await requireAuthToken();
 
-        const data = await rawQuery(`SELECT * FROM penggajian_settings ORDER BY id DESC LIMIT 1`);
-        
-        return NextResponse.json({
-            status: "success",
-            data: data.length > 0 ? data[0] : null
-        });
-    } catch (error) {
-        console.error("[API] Error fetching penggajian settings:", error);
-        return NextResponse.json(
-            { status: "error", message: "Gagal mengambil data pengaturan" },
-            { status: 500 }
-        );
-    }
+		const gqlData = await gqlServer(PENGGAJIAN_SETTINGS_QUERY);
+
+		return NextResponse.json({
+			status: "success",
+			data: mapPenggajianSettings(gqlData?.penggajianSettings),
+		});
+	} catch (error) {
+		return handleGajiAdminError(
+			error,
+			"[API] Error fetching penggajian settings",
+			"Gagal mengambil data pengaturan"
+		);
+	}
 }
 
 /**
@@ -33,81 +50,47 @@ export async function GET() {
  * @description Simpan atau perbarui data pengaturan penggajian
  */
 export async function POST(request) {
-    try {
-        const user = await getUser();
-        if (!user) {
-            return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-        }
+	try {
+		await requireAuthToken();
 
-        const body = await request.json();
-        const {
-            karumkit_nama,
-            karumkit_pangkat,
-            karumkit_nip,
-            bendahara_nama,
-            bendahara_pangkat,
-            bendahara_nip
-        } = body;
+		const body = await parseJsonBody(request);
+		if (!body) {
+			return gajiAdminError("Payload tidak valid");
+		}
 
-        // Validasi sederhana
-        if (!karumkit_nama || !bendahara_nama) {
-            return NextResponse.json(
-                { status: "error", message: "Nama Karumkit dan Bendahara wajib diisi" },
-                { status: 400 }
-            );
-        }
+		const {
+			karumkit_nama,
+			karumkit_pangkat,
+			karumkit_nip,
+			bendahara_nama,
+			bendahara_pangkat,
+			bendahara_nip,
+		} = body;
 
-        // Selalu insert baru atau update yang terakhir? User minta "update", tapi biasanya settings disimpan sebagai row baru atau di-overwrite ID 1.
-        // Kita gunakan pendekatan: jika ada ID 1, update. Jika tidak, insert.
-        const checkExist = await rawQuery(`SELECT id FROM penggajian_settings LIMIT 1`);
-        
-        let query = "";
-        let values = [];
+		if (!karumkit_nama || !bendahara_nama) {
+			return gajiAdminError("Nama Karumkit dan Bendahara wajib diisi");
+		}
 
-        if (checkExist.length > 0) {
-            // Update the existing row (assuming the first one found)
-            const id = checkExist[0].id;
-            query = `
-                UPDATE penggajian_settings 
-                SET 
-                    karumkit_nama = ?, 
-                    karumkit_pangkat = ?, 
-                    karumkit_nip = ?, 
-                    bendahara_nama = ?, 
-                    bendahara_pangkat = ?, 
-                    bendahara_nip = ?, 
-                    updated_at = CURRENT_TIMESTAMP
-                WHERE id = ?
-            `;
-            values = [
-                karumkit_nama, karumkit_pangkat, karumkit_nip,
-                bendahara_nama, bendahara_pangkat, bendahara_nip,
-                id
-            ];
-        } else {
-            // Insert initial row
-            query = `
-                INSERT INTO penggajian_settings 
-                (karumkit_nama, karumkit_pangkat, karumkit_nip, bendahara_nama, bendahara_pangkat, bendahara_nip)
-                VALUES (?, ?, ?, ?, ?, ?)
-            `;
-            values = [
-                karumkit_nama, karumkit_pangkat, karumkit_nip,
-                bendahara_nama, bendahara_pangkat, bendahara_nip
-            ];
-        }
+		await gqlServer(SAVE_PENGGAJIAN_SETTINGS_MUTATION, {
+			input: {
+				karumkitNama: String(karumkit_nama),
+				karumkitPangkat: karumkit_pangkat ?? undefined,
+				karumkitNip: karumkit_nip ?? undefined,
+				bendaharaNama: String(bendahara_nama),
+				bendaharaPangkat: bendahara_pangkat ?? undefined,
+				bendaharaNip: bendahara_nip ?? undefined,
+			},
+		});
 
-        await rawQuery(query, values);
-
-        return NextResponse.json({
-            status: "success",
-            message: "Pengaturan berhasil diperbarui"
-        });
-    } catch (error) {
-        console.error("[API] Error updating penggajian settings:", error);
-        return NextResponse.json(
-            { status: "error", message: "Gagal memperbarui pengaturan" },
-            { status: 500 }
-        );
-    }
+		return NextResponse.json({
+			status: "success",
+			message: "Pengaturan berhasil diperbarui",
+		});
+	} catch (error) {
+		return handleGajiAdminError(
+			error,
+			"[API] Error updating penggajian settings",
+			"Gagal memperbarui pengaturan"
+		);
+	}
 }

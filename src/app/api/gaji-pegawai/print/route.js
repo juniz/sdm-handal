@@ -1,110 +1,117 @@
 import { NextResponse } from "next/server";
-import { getUser } from "@/lib/auth";
-import { rawQuery } from "@/lib/db-helper";
+import { gqlServer, requireAuthToken } from "@/lib/gql-server";
+import {
+	PENGGAJIAN_SETTINGS_GQL_FIELDS,
+	gajiAdminError,
+	handleGajiAdminError,
+	mapPenggajianSettings,
+	toInt,
+} from "@/lib/gaji-proxy";
+
+const GAJI_PEGAWAI_PRINT_QUERY = `
+	query GajiPegawaiPrint($filter: GajiPegawaiPrintInput!) {
+		gajiPegawaiPrint(filter: $filter) {
+			data {
+				id
+				nik
+				nama
+				jabatan
+				mulaiKontrak
+				gaji
+				periodeBulan
+				periodeTahun
+				jenis
+				tandaTangan
+				signedAt
+				kategoriId
+				kategoriJenis
+				kategoriUrutan
+				bpjsKesehatan
+				bpjsKetenagakerjaan
+			}
+			settings {
+				${PENGGAJIAN_SETTINGS_GQL_FIELDS}
+			}
+			summary {
+				totalRecords
+				totalGaji
+				periode {
+					bulan
+					tahun
+				}
+				jenis
+			}
+		}
+	}
+`;
 
 /**
  * @route GET /api/gaji-pegawai/print
  * @description Ambil data gaji untuk print dengan tanda tangan dari gaji_validasi
  */
 export async function GET(request) {
-    try {
-        const user = await getUser();
-        if (!user) {
-            return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-        }
+	try {
+		await requireAuthToken();
 
-        const { searchParams } = new URL(request.url);
-        const bulan = searchParams.get("bulan");
-        const tahun = searchParams.get("tahun");
-        const jenis = searchParams.get("jenis") || "Gaji";
-        const departemen = searchParams.get("departemen");
+		const { searchParams } = new URL(request.url);
+		const rawBulan = searchParams.get("bulan");
+		const rawTahun = searchParams.get("tahun");
+		const jenis = searchParams.get("jenis") || "Gaji";
+		const departemen = searchParams.get("departemen");
 
-        if (!bulan || !tahun) {
-            return NextResponse.json(
-                { status: "error", message: "Parameter bulan dan tahun wajib diisi" },
-                { status: 400 }
-            );
-        }
+		if (!rawBulan || !rawTahun) {
+			return gajiAdminError("Parameter bulan dan tahun wajib diisi");
+		}
 
-        // Base query conditions
-        let whereClause = "WHERE gp.periode_bulan = ? AND gp.periode_tahun = ? AND UPPER(TRIM(gp.jenis)) = UPPER(TRIM(?)) AND p.stts_kerja <> 'POL' AND p.stts_kerja <> 'PNS'";
-        const queryParams = [parseInt(bulan), parseInt(tahun), jenis];
+		const bulan = toInt(rawBulan);
+		const tahun = toInt(rawTahun);
+		if (bulan === undefined || tahun === undefined) {
+			return gajiAdminError("Parameter bulan dan tahun wajib diisi");
+		}
 
-        if (departemen && departemen !== "all") {
-            whereClause += " AND p.departemen = ?";
-            queryParams.push(departemen);
-        }
+		const filter = { bulan, tahun, jenis };
+		if (departemen && departemen !== "all") {
+			filter.departemen = departemen;
+		}
 
-        // Query dengan LEFT JOIN ke gaji_validasi dan mapping kategori jenis
-        const dataQuery = `
-            SELECT 
-                gp.id,
-                gp.nik,
-                p.nama,
-                p.jbtn as jabatan,
-                p.mulai_kontrak,
-                gp.gaji,
-                gp.periode_bulan,
-                gp.periode_tahun,
-                gp.jenis,
-                gv.tanda_tangan,
-                gv.signed_at,
-                gpm.kategori_id,
-                gkj.nama as kategori_jenis,
-                COALESCE(gkj.urutan, 9999) as kategori_urutan,
-                COALESCE(gpm.bpjs_kesehatan, 0) as bpjs_kesehatan,
-                COALESCE(gpm.bpjs_ketenagakerjaan, 0) as bpjs_ketenagakerjaan
-            FROM gaji_pegawai gp
-            JOIN pegawai p ON gp.nik = p.nik
-            LEFT JOIN gaji_pegawai_mapping gpm ON gp.nik = gpm.nik
-            LEFT JOIN gaji_kategori_jenis gkj ON gpm.kategori_id = gkj.id
-            LEFT JOIN gaji_validasi gv ON (
-                gv.gaji_id = gp.id 
-                OR (
-                    gv.nik = gp.nik 
-                    AND gv.periode_bulan = gp.periode_bulan 
-                    AND gv.periode_tahun = gp.periode_tahun 
-                    AND UPPER(TRIM(gv.jenis)) = UPPER(TRIM(gp.jenis))
-                )
-            )
-            ${whereClause}
-            ORDER BY p.mulai_kontrak ASC, p.nik ASC
-        `;
+		const gqlData = await gqlServer(GAJI_PEGAWAI_PRINT_QUERY, { filter });
+		const result = gqlData?.gajiPegawaiPrint || {};
 
-        const data = await rawQuery(dataQuery, queryParams);
+		const data = (result.data || []).map((item) => ({
+			id: item.id,
+			nik: item.nik,
+			nama: item.nama,
+			jabatan: item.jabatan ?? null,
+			mulai_kontrak: item.mulaiKontrak ?? null,
+			gaji: item.gaji,
+			periode_bulan: item.periodeBulan,
+			periode_tahun: item.periodeTahun,
+			jenis: item.jenis,
+			tanda_tangan: item.tandaTangan ?? null,
+			signed_at: item.signedAt ?? null,
+			kategori_id: item.kategoriId ?? null,
+			kategori_jenis: item.kategoriJenis ?? null,
+			kategori_urutan: item.kategoriUrutan,
+			bpjs_kesehatan: item.bpjsKesehatan,
+			bpjs_ketenagakerjaan: item.bpjsKetenagakerjaan,
+		}));
 
-        // Fetch settings
-        const settingsQuery = `SELECT * FROM penggajian_settings ORDER BY id DESC LIMIT 1`;
-        const settingsData = await rawQuery(settingsQuery);
-        const settings = settingsData.length > 0 ? settingsData[0] : null;
-
-        // Hitung total
-        const totalGaji = data.reduce((sum, item) => sum + parseFloat(item.gaji || 0), 0);
-
-        return NextResponse.json({
-            status: "success",
-            data,
-            settings,
-            summary: {
-                totalRecords: data.length,
-                totalGaji,
-                periode: {
-                    bulan: parseInt(bulan),
-                    tahun: parseInt(tahun)
-                },
-                jenis
-            }
-        });
-
-    } catch (error) {
-        console.error("[API] Error fetching gaji print data:", error);
-        return NextResponse.json(
-            { 
-                status: "error", 
-                message: "Gagal mengambil data gaji untuk print",
-                error: process.env.NODE_ENV === "development" ? error.message : undefined 
-            }, 
-            { status: 500 }
-        );
-    }
+		return NextResponse.json({
+			status: "success",
+			data,
+			settings: mapPenggajianSettings(result.settings),
+			summary: result.summary || {
+				totalRecords: data.length,
+				totalGaji: 0,
+				periode: { bulan, tahun },
+				jenis,
+			},
+		});
+	} catch (error) {
+		return handleGajiAdminError(
+			error,
+			"[API] Error fetching gaji print data",
+			"Gagal mengambil data gaji untuk print"
+		);
+	}
 }
