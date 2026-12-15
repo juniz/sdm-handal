@@ -1,120 +1,137 @@
 import { NextResponse } from "next/server";
-import { getUser } from "@/lib/auth";
-import { rawQuery } from "@/lib/db-helper";
+import { gqlServer, requireAuthToken } from "@/lib/gql-server";
+import {
+	gajiAdminError,
+	handleGajiAdminError,
+	parseJsonBody,
+	toFloat,
+	toInt,
+} from "@/lib/gaji-proxy";
 
-// Pastikan tabel siap
-async function ensureTables() {
-	await rawQuery(`
-		CREATE TABLE IF NOT EXISTS gaji_kategori_jenis (
-			id INT PRIMARY KEY AUTO_INCREMENT,
-			nama VARCHAR(100) NOT NULL UNIQUE,
-			urutan INT NOT NULL DEFAULT 0,
-			created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-		)
-	`);
-
-	await rawQuery(`
-		CREATE TABLE IF NOT EXISTS gaji_pegawai_mapping (
-			nik VARCHAR(20) CHARACTER SET latin1 COLLATE latin1_swedish_ci PRIMARY KEY,
-			kategori_id INT NULL,
-			bpjs_kesehatan DECIMAL(15,2) NOT NULL DEFAULT 0.00,
-			bpjs_ketenagakerjaan DECIMAL(15,2) NOT NULL DEFAULT 0.00,
-			updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-			INDEX idx_kategori_id (kategori_id)
-		)
-	`);
-
-	await rawQuery(`
-		ALTER TABLE gaji_pegawai_mapping 
-		ADD COLUMN IF NOT EXISTS bpjs_kesehatan DECIMAL(15,2) NOT NULL DEFAULT 0.00,
-		ADD COLUMN IF NOT EXISTS bpjs_ketenagakerjaan DECIMAL(15,2) NOT NULL DEFAULT 0.00,
-		MODIFY COLUMN kategori_id INT NULL
-	`);
-
-	const count = await rawQuery(`SELECT COUNT(*) as cnt FROM gaji_kategori_jenis`);
-	if (count[0]?.cnt === 0) {
-		await rawQuery(`
-			INSERT IGNORE INTO gaji_kategori_jenis (id, nama, urutan) VALUES 
-			(1, 'Nakes', 1),
-			(2, 'Apoteker', 2),
-			(3, 'Administrasi', 3),
-			(4, 'Radiologi', 4)
-		`);
+const GAJI_PEGAWAI_MAPPING_QUERY = `
+	query GajiPegawaiMapping($filter: GajiPegawaiMappingFilterInput) {
+		gajiPegawaiMapping(filter: $filter) {
+			kategori {
+				id
+				nama
+				urutan
+				createdAt
+			}
+			pegawai {
+				nik
+				nama
+				jabatan
+				departemen
+				namaDepartemen
+				mulaiKontrak
+				kategoriId
+				namaKategori
+				kategoriUrutan
+				bpjsKesehatan
+				bpjsKetenagakerjaan
+			}
+		}
 	}
-}
+`;
+
+const CREATE_KATEGORI_MUTATION = `
+	mutation CreateGajiKategori($input: CreateGajiKategoriInput!) {
+		createGajiKategori(input: $input) {
+			success
+			message
+		}
+	}
+`;
+
+const UPDATE_KATEGORI_MUTATION = `
+	mutation UpdateGajiKategori($input: UpdateGajiKategoriInput!) {
+		updateGajiKategori(input: $input) {
+			success
+			message
+		}
+	}
+`;
+
+const DELETE_KATEGORI_MUTATION = `
+	mutation DeleteGajiKategori($id: Int!) {
+		deleteGajiKategori(id: $id) {
+			success
+			message
+		}
+	}
+`;
+
+const SET_MAPPING_MUTATION = `
+	mutation SetGajiPegawaiMapping($input: SetGajiPegawaiMappingInput!) {
+		setGajiPegawaiMapping(input: $input) {
+			success
+			message
+		}
+	}
+`;
+
+const SET_BPJS_MUTATION = `
+	mutation SetGajiPegawaiBpjs($input: SetGajiBpjsInput!) {
+		setGajiPegawaiBpjs(input: $input) {
+			success
+			message
+		}
+	}
+`;
+
+const SET_BPJS_BULK_MUTATION = `
+	mutation SetGajiPegawaiBpjsBulk($input: SetGajiBpjsBulkInput!) {
+		setGajiPegawaiBpjsBulk(input: $input) {
+			success
+			message
+		}
+	}
+`;
 
 // GET - Ambil list kategori dan list pegawai kontrak
 export async function GET(request) {
 	try {
-		const user = await getUser();
-		if (!user) {
-			return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-		}
-
-		await ensureTables();
+		await requireAuthToken();
 
 		const { searchParams } = new URL(request.url);
 		const search = searchParams.get("search") || "";
 		const departemen = searchParams.get("departemen") || "";
-		const kategori_id = searchParams.get("kategori_id") || "";
-		const filter_kontrak_param = searchParams.get("filter_kontrak");
-		const filter_kontrak = filter_kontrak_param || (searchParams.get("hanya_2018") === "false" ? "all" : "gte_2018");
+		const kategoriId = searchParams.get("kategori_id") || "";
+		const filterKontrakParam = searchParams.get("filter_kontrak");
+		const filterKontrak =
+			filterKontrakParam ||
+			(searchParams.get("hanya_2018") === "false" ? "all" : "gte_2018");
 
-		// Ambil list kategori
-		const kategoriList = await rawQuery(
-			`SELECT * FROM gaji_kategori_jenis ORDER BY urutan ASC, nama ASC`
-		);
+		const gqlData = await gqlServer(GAJI_PEGAWAI_MAPPING_QUERY, {
+			filter: {
+				...(search ? { search } : {}),
+				...(departemen ? { departemen } : {}),
+				...(kategoriId ? { kategoriId } : {}),
+				filterKontrak,
+			},
+		});
+		const result = gqlData?.gajiPegawaiMapping || {};
 
-		// Bangun query pegawai
-		let whereClause = "WHERE p.stts_kerja NOT IN ('POL', 'PNS') AND p.stts_aktif = 'AKTIF'";
-		const params = [];
+		const kategoriList = (result.kategori || []).map((k) => ({
+			id: k.id,
+			nama: k.nama,
+			urutan: k.urutan,
+			created_at: k.createdAt ?? null,
+		}));
 
-		if (search) {
-			whereClause += " AND (p.nama LIKE ? OR p.nik LIKE ?)";
-			params.push(`%${search}%`, `%${search}%`);
-		}
-
-		if (departemen && departemen !== "all") {
-			whereClause += " AND p.departemen = ?";
-			params.push(departemen);
-		}
-
-		if (kategori_id === "unmapped") {
-			whereClause += " AND gpm.kategori_id IS NULL";
-		} else if (kategori_id && kategori_id !== "all") {
-			whereClause += " AND gpm.kategori_id = ?";
-			params.push(parseInt(kategori_id));
-		}
-
-		if (filter_kontrak === "lt_2018") {
-			whereClause += " AND (YEAR(p.mulai_kontrak) < 2018 AND p.mulai_kontrak IS NOT NULL)";
-		} else if (filter_kontrak === "gte_2018") {
-			whereClause += " AND (YEAR(p.mulai_kontrak) >= 2018 OR p.mulai_kontrak IS NULL)";
-		}
-
-		const pegawaiList = await rawQuery(
-			`
-			SELECT 
-				p.nik,
-				p.nama,
-				p.jbtn as jabatan,
-				p.departemen,
-				d.nama as nama_departemen,
-				p.mulai_kontrak,
-				gpm.kategori_id,
-				gkj.nama as nama_kategori,
-				gkj.urutan as kategori_urutan,
-				COALESCE(gpm.bpjs_kesehatan, 0) as bpjs_kesehatan,
-				COALESCE(gpm.bpjs_ketenagakerjaan, 0) as bpjs_ketenagakerjaan
-			FROM pegawai p
-			LEFT JOIN departemen d ON p.departemen = d.dep_id
-			LEFT JOIN gaji_pegawai_mapping gpm ON p.nik = gpm.nik
-			LEFT JOIN gaji_kategori_jenis gkj ON gpm.kategori_id = gkj.id
-			${whereClause}
-			ORDER BY p.mulai_kontrak ASC, p.nama ASC
-		`,
-			params
-		);
+		const pegawaiList = (result.pegawai || []).map((p) => ({
+			nik: p.nik,
+			nama: p.nama,
+			jabatan: p.jabatan ?? null,
+			departemen: p.departemen ?? null,
+			nama_departemen: p.namaDepartemen ?? null,
+			mulai_kontrak: p.mulaiKontrak ?? null,
+			kategori_id: p.kategoriId ?? null,
+			nama_kategori: p.namaKategori ?? null,
+			kategori_urutan: p.kategoriUrutan ?? null,
+			bpjs_kesehatan: p.bpjsKesehatan,
+			bpjs_ketenagakerjaan: p.bpjsKetenagakerjaan,
+		}));
 
 		return NextResponse.json({
 			status: "success",
@@ -122,10 +139,10 @@ export async function GET(request) {
 			pegawai: pegawaiList,
 		});
 	} catch (error) {
-		console.error("Error in GET /api/gaji-pegawai/mapping:", error);
-		return NextResponse.json(
-			{ status: "error", message: "Gagal memuat data mapping" },
-			{ status: 500 }
+		return handleGajiAdminError(
+			error,
+			"Error in GET /api/gaji-pegawai/mapping",
+			"Gagal memuat data mapping"
 		);
 	}
 }
@@ -133,142 +150,136 @@ export async function GET(request) {
 // POST - Aksi CRUD kategori & simpan mapping
 export async function POST(request) {
 	try {
-		const user = await getUser();
-		if (!user) {
-			return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+		await requireAuthToken();
+
+		const body = await parseJsonBody(request);
+		if (!body) {
+			return gajiAdminError("Payload tidak valid");
 		}
 
-		await ensureTables();
-		const body = await request.json();
 		const { action } = body;
 
 		if (action === "add_kategori") {
 			const { nama, urutan } = body;
-			if (!nama || !nama.trim()) {
-				return NextResponse.json(
-					{ status: "error", message: "Nama kategori wajib diisi" },
-					{ status: 400 }
-				);
+			if (!nama || !String(nama).trim()) {
+				return gajiAdminError("Nama kategori wajib diisi");
 			}
-			await rawQuery(
-				`INSERT INTO gaji_kategori_jenis (nama, urutan) VALUES (?, ?)`,
-				[nama.trim(), parseInt(urutan) || 0]
-			);
-			return NextResponse.json({ status: "success", message: "Kategori berhasil ditambahkan" });
+			const gqlData = await gqlServer(CREATE_KATEGORI_MUTATION, {
+				input: {
+					nama: String(nama).trim(),
+					urutan: toInt(urutan) ?? 0,
+				},
+			});
+			return NextResponse.json({
+				status: "success",
+				message: gqlData?.createGajiKategori?.message || "Kategori berhasil ditambahkan",
+			});
 		}
 
 		if (action === "update_kategori") {
-			const { id, nama, urutan } = body;
-			if (!id || !nama || !nama.trim()) {
-				return NextResponse.json(
-					{ status: "error", message: "Data kategori tidak valid" },
-					{ status: 400 }
-				);
+			const id = toInt(body.id);
+			const { nama, urutan } = body;
+			if (!id || !nama || !String(nama).trim()) {
+				return gajiAdminError("Data kategori tidak valid");
 			}
-			await rawQuery(
-				`UPDATE gaji_kategori_jenis SET nama = ?, urutan = ? WHERE id = ?`,
-				[nama.trim(), parseInt(urutan) || 0, id]
-			);
-			return NextResponse.json({ status: "success", message: "Kategori berhasil diperbarui" });
+			const gqlData = await gqlServer(UPDATE_KATEGORI_MUTATION, {
+				input: {
+					id,
+					nama: String(nama).trim(),
+					urutan: toInt(urutan) ?? 0,
+				},
+			});
+			return NextResponse.json({
+				status: "success",
+				message: gqlData?.updateGajiKategori?.message || "Kategori berhasil diperbarui",
+			});
 		}
 
 		if (action === "delete_kategori") {
-			const { id } = body;
+			const id = toInt(body.id);
 			if (!id) {
-				return NextResponse.json(
-					{ status: "error", message: "ID kategori wajib diisi" },
-					{ status: 400 }
-				);
+				return gajiAdminError("ID kategori wajib diisi");
 			}
-			await rawQuery(`DELETE FROM gaji_pegawai_mapping WHERE kategori_id = ?`, [id]);
-			await rawQuery(`DELETE FROM gaji_kategori_jenis WHERE id = ?`, [id]);
-			return NextResponse.json({ status: "success", message: "Kategori berhasil dihapus" });
+			const gqlData = await gqlServer(DELETE_KATEGORI_MUTATION, { id });
+			return NextResponse.json({
+				status: "success",
+				message: gqlData?.deleteGajiKategori?.message || "Kategori berhasil dihapus",
+			});
 		}
 
 		if (action === "set_mapping") {
 			const { nik_list, kategori_id } = body;
 			if (!Array.isArray(nik_list) || nik_list.length === 0) {
-				return NextResponse.json(
-					{ status: "error", message: "Pilih minimal satu pegawai" },
-					{ status: 400 }
-				);
+				return gajiAdminError("Pilih minimal satu pegawai");
 			}
-
-			if (!kategori_id) {
-				// Reset kategori_id tanpa menghapus data BPJS
-				const placeholders = nik_list.map(() => "?").join(",");
-				await rawQuery(
-					`UPDATE gaji_pegawai_mapping SET kategori_id = NULL WHERE nik IN (${placeholders})`,
-					nik_list
-				);
-				return NextResponse.json({
-					status: "success",
-					message: `Mapping untuk ${nik_list.length} pegawai telah dihapus`,
-				});
+			const parsedKategoriId =
+				kategori_id !== null && kategori_id !== undefined && kategori_id !== ""
+					? toInt(kategori_id)
+					: null;
+			if (kategori_id !== null && kategori_id !== undefined && kategori_id !== "" && parsedKategoriId === undefined) {
+				return gajiAdminError("Data kategori tidak valid");
 			}
-
-			// Upsert mapping
-			for (const nik of nik_list) {
-				await rawQuery(
-					`
-					INSERT INTO gaji_pegawai_mapping (nik, kategori_id) 
-					VALUES (?, ?) 
-					ON DUPLICATE KEY UPDATE kategori_id = ?
-				`,
-					[nik, kategori_id, kategori_id]
-				);
-			}
-
+			const gqlData = await gqlServer(SET_MAPPING_MUTATION, {
+				input: {
+					nikList: nik_list.map(String),
+					kategoriId: parsedKategoriId,
+				},
+			});
 			return NextResponse.json({
 				status: "success",
-				message: `Mapping ${nik_list.length} pegawai berhasil disimpan`,
+				message:
+					gqlData?.setGajiPegawaiMapping?.message ||
+					`Mapping ${nik_list.length} pegawai berhasil disimpan`,
 			});
 		}
 
 		if (action === "set_bpjs") {
 			const { nik, bpjs_kesehatan, bpjs_ketenagakerjaan } = body;
-			if (!nik) return NextResponse.json({ message: "NIK wajib diisi" }, { status: 400 });
-			await rawQuery(
-				`
-				INSERT INTO gaji_pegawai_mapping (nik, kategori_id, bpjs_kesehatan, bpjs_ketenagakerjaan)
-				VALUES (?, NULL, ?, ?)
-				ON DUPLICATE KEY UPDATE 
-					bpjs_kesehatan = VALUES(bpjs_kesehatan),
-					bpjs_ketenagakerjaan = VALUES(bpjs_ketenagakerjaan)
-			`,
-				[nik, parseFloat(bpjs_kesehatan || 0), parseFloat(bpjs_ketenagakerjaan || 0)]
-			);
-			return NextResponse.json({ status: "success", message: "Nominal BPJS berhasil disimpan" });
+			if (!nik) {
+				return NextResponse.json({ message: "NIK wajib diisi" }, { status: 400 });
+			}
+			const gqlData = await gqlServer(SET_BPJS_MUTATION, {
+				input: {
+					nik: String(nik).trim(),
+					bpjsKesehatan: toFloat(bpjs_kesehatan) ?? 0,
+					bpjsKetenagakerjaan: toFloat(bpjs_ketenagakerjaan) ?? 0,
+				},
+			});
+			return NextResponse.json({
+				status: "success",
+				message: gqlData?.setGajiPegawaiBpjs?.message || "Nominal BPJS berhasil disimpan",
+			});
 		}
 
 		if (action === "set_bpjs_bulk") {
 			const { nik_list, bpjs_kesehatan, bpjs_ketenagakerjaan } = body;
 			if (!Array.isArray(nik_list) || nik_list.length === 0) {
-				return NextResponse.json({ message: "nik_list tidak boleh kosong" }, { status: 400 });
-			}
-			const valKes = parseFloat(bpjs_kesehatan || 0);
-			const valTk = parseFloat(bpjs_ketenagakerjaan || 0);
-			for (const nik of nik_list) {
-				await rawQuery(
-					`
-					INSERT INTO gaji_pegawai_mapping (nik, kategori_id, bpjs_kesehatan, bpjs_ketenagakerjaan)
-					VALUES (?, NULL, ?, ?)
-					ON DUPLICATE KEY UPDATE 
-						bpjs_kesehatan = VALUES(bpjs_kesehatan),
-						bpjs_ketenagakerjaan = VALUES(bpjs_ketenagakerjaan)
-				`,
-					[nik, valKes, valTk]
+				return NextResponse.json(
+					{ message: "nik_list tidak boleh kosong" },
+					{ status: 400 }
 				);
 			}
-			return NextResponse.json({ status: "success", message: "Nominal BPJS massal berhasil disimpan" });
+			const gqlData = await gqlServer(SET_BPJS_BULK_MUTATION, {
+				input: {
+					nikList: nik_list.map(String),
+					bpjsKesehatan: toFloat(bpjs_kesehatan) ?? 0,
+					bpjsKetenagakerjaan: toFloat(bpjs_ketenagakerjaan) ?? 0,
+				},
+			});
+			return NextResponse.json({
+				status: "success",
+				message:
+					gqlData?.setGajiPegawaiBpjsBulk?.message ||
+					"Nominal BPJS massal berhasil disimpan",
+			});
 		}
 
-		return NextResponse.json({ status: "error", message: "Action tidak dikenal" }, { status: 400 });
+		return gajiAdminError("Action tidak dikenal");
 	} catch (error) {
-		console.error("Error in POST /api/gaji-pegawai/mapping:", error);
-		return NextResponse.json(
-			{ status: "error", message: error.message || "Gagal memproses aksi mapping" },
-			{ status: 500 }
+		return handleGajiAdminError(
+			error,
+			"Error in POST /api/gaji-pegawai/mapping",
+			"Gagal memproses aksi mapping"
 		);
 	}
 }

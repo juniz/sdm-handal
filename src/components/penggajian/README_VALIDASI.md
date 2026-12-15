@@ -109,14 +109,10 @@ Fitur validasi gaji memungkinkan pegawai untuk menandatangani slip gaji mereka s
 - Buat validasi baru (tanda tangan pegawai)
 - Body: gaji_id, tanda_tangan, catatan
 
-### `GET /api/gaji/validasi/[id]`
+### `GET /api/gaji/validasi/[id]` & `PUT /api/gaji/validasi/[id]` (Dihapus)
 
-- Ambil detail validasi gaji
-
-### `PUT /api/gaji/validasi/[id]`
-
-- Update status validasi (hanya KEU)
-- Body: status, catatan
+- Endpoint `GET /api/gaji/validasi/[id]` dan `PUT /api/gaji/validasi/[id]` telah dihapus.
+- Pengambilan daftar validasi melalui `GET /api/gaji/validasi` dan penandatanganan gaji dilakukan melalui `POST /api/gaji/validasi`.
 
 ## Keamanan
 
