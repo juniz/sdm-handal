@@ -1,5 +1,18 @@
 import { NextResponse } from "next/server";
-import { select, rawQuery } from "@/lib/db-helper";
+import { gqlServer } from "@/lib/gql-server";
+import { handleRouteError } from "@/lib/pegawai-proxy";
+
+const PEGAWAI_COMBOBOX_QUERY = `
+	query GetPegawaiCombobox($depId: String) {
+		pegawaiCombobox(depId: $depId) {
+			id
+			nik
+			nama
+			departemen
+			namaDepartemen
+		}
+	}
+`;
 
 /**
  * @route GET /api/pegawai
@@ -10,31 +23,15 @@ import { select, rawQuery } from "@/lib/db-helper";
 export async function GET(request) {
 	try {
 		const { searchParams } = new URL(request.url);
-		const dep_id = searchParams.get("dep_id");
+		const depId = searchParams.get("dep_id") || undefined;
 
-		let whereClause = "WHERE p.stts_aktif = 'AKTIF'";
-		let params = [];
-
-		if (dep_id) {
-			whereClause += " AND p.departemen = ?";
-			params.push(dep_id);
-		}
-
-		const pegawai = await rawQuery(`
-			SELECT p.id, p.nik, p.nama, p.departemen, d.nama as nama_departemen
-			FROM pegawai p
-			LEFT JOIN departemen d ON p.departemen = d.dep_id
-			${whereClause}
-			ORDER BY p.nik
-		`, params);
-
-		// Transform data untuk format combobox
-		const transformedData = pegawai.map((row) => ({
+		const data = await gqlServer(PEGAWAI_COMBOBOX_QUERY, { depId });
+		const transformedData = (data?.pegawaiCombobox || []).map((row) => ({
 			id: row.id,
 			value: row.nik,
 			label: row.nama,
 			departemen: row.departemen,
-			nama_departemen: row.nama_departemen,
+			nama_departemen: row.namaDepartemen,
 		}));
 
 		return NextResponse.json({
@@ -43,16 +40,15 @@ export async function GET(request) {
 			data: transformedData,
 		});
 	} catch (error) {
-		console.error("[API] Error fetching pegawai:", error);
-
-		return NextResponse.json(
+		return handleRouteError(
+			error,
+			"[API] Error fetching pegawai",
+			"Gagal mengambil data pegawai",
 			{
-				status: "error",
-				message: "Gagal mengambil data pegawai",
-				error:
-					process.env.NODE_ENV === "development" ? error.message : undefined,
-			},
-			{ status: 500 }
+				unauthorizedBody: { status: "error", message: "Unauthorized" },
+				badRequestBody: (msg) => ({ status: "error", message: msg }),
+				fallbackBody: { status: "error", message: "Gagal mengambil data pegawai" },
+			}
 		);
 	}
 }

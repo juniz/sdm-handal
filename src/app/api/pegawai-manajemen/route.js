@@ -1,229 +1,200 @@
 import { NextResponse } from "next/server";
-import { rawQuery, insert, update, delete_ } from "@/lib/db-helper";
-import { getUser } from "@/lib/auth";
+import { gqlServer, requireAuthToken } from "@/lib/gql-server";
+import {
+	PEGAWAI_BASE_GQL_FIELDS,
+	handleRouteError,
+	invalidPayloadResponse,
+	mapPegawaiBase,
+	parseJsonBody,
+	toFloat,
+	toInt,
+} from "@/lib/pegawai-proxy";
+
+const PEGAWAI_LIST_QUERY = `
+	query GetPegawaiManajemenList($filter: PegawaiManajemenFilterInput, $page: Int, $limit: Int) {
+		pegawaiManajemenList(filter: $filter, page: $page, limit: $limit) {
+			data {
+				${PEGAWAI_BASE_GQL_FIELDS}
+				namaSttsKerja namaPangkat thresholdPersen bobotJabatan bobotPersonal
+				jnjIndek kelIndek resIndek emIndek pendIndek evalIndek capaiIndek
+				remunerasiPercentage
+			}
+			pagination { page limit total totalPages }
+			meta { totalAggregateIndex }
+			stats { totalAktif polri pns nonPnsPolri }
+		}
+	}
+`;
+
+const CREATE_PEGAWAI_MUTATION = `
+	mutation CreatePegawaiManajemen($input: CreatePegawaiManajemenInput!) {
+		createPegawaiManajemen(input: $input)
+	}
+`;
+
+const UPDATE_PEGAWAI_MUTATION = `
+	mutation UpdatePegawaiManajemen($id: Int!, $input: UpdatePegawaiManajemenInput!) {
+		updatePegawaiManajemen(id: $id, input: $input)
+	}
+`;
+
+const DELETE_PEGAWAI_MUTATION = `
+	mutation DeletePegawaiManajemen($id: Int!) {
+		deletePegawaiManajemen(id: $id)
+	}
+`;
+
+const STRING_FIELD_MAP = [
+	["nik", "nik"],
+	["nama", "nama"],
+	["jbtn", "jbtn"],
+	["jnj_jabatan", "jnjJabatan"],
+	["kode_kelompok", "kodeKelompok"],
+	["kode_resiko", "kodeResiko"],
+	["kode_emergency", "kodeEmergency"],
+	["departemen", "departemen"],
+	["bidang", "bidang"],
+	["stts_wp", "sttsWp"],
+	["stts_kerja", "sttsKerja"],
+	["npwp", "npwp"],
+	["pendidikan", "pendidikan"],
+	["tmp_lahir", "tmpLahir"],
+	["alamat", "alamat"],
+	["kota", "kota"],
+	["bpd", "bpd"],
+	["rekening", "rekening"],
+	["no_ktp", "noKtp"],
+];
+
+const ENUM_STRING_FIELDS = [
+	["jk", "jk"],
+	["ms_kerja", "msKerja"],
+	["stts_aktif", "sttsAktif"],
+];
+
+const INT_FIELDS = [
+	["wajibmasuk", "wajibmasuk"],
+	["indek", "indek"],
+	["cuti_diambil", "cutiDiambil"],
+];
+
+const FLOAT_FIELDS = [
+	["gapok", "gapok"],
+	["pengurang", "pengurang"],
+	["dankes", "dankes"],
+];
+
+function buildPegawaiInput(body, isCreate) {
+	const input = {};
+
+	for (const [snake, camel] of STRING_FIELD_MAP) {
+		if (body[snake] !== undefined && body[snake] !== null) {
+			input[camel] = String(body[snake]);
+		}
+	}
+	for (const [snake, camel] of ENUM_STRING_FIELDS) {
+		if (body[snake]) {
+			input[camel] = String(body[snake]);
+		}
+	}
+	for (const [snake, camel] of INT_FIELDS) {
+		const num = toInt(body[snake]);
+		if (num !== undefined) input[camel] = num;
+	}
+	for (const [snake, camel] of FLOAT_FIELDS) {
+		const num = toFloat(body[snake]);
+		if (num !== undefined) input[camel] = num;
+	}
+
+	if (body.tgl_lahir) input.tglLahir = String(body.tgl_lahir);
+	if (body.mulai_kerja) input.mulaiKerja = String(body.mulai_kerja);
+	if (body.mulai_kontrak !== undefined) {
+		input.mulaiKontrak = body.mulai_kontrak || null;
+	}
+	if (body.photo !== undefined) {
+		input.photo = body.photo || null;
+	}
+	if (body.indexins) {
+		input.indexins = String(body.indexins);
+	} else if (isCreate && body.departemen) {
+		input.indexins = String(body.departemen);
+	}
+
+	return input;
+}
 
 // GET - List pegawai dengan pagination, search, filter
 export async function GET(request) {
 	try {
-		const user = await getUser();
-		if (!user) {
-			return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-		}
+		await requireAuthToken();
 
 		const { searchParams } = new URL(request.url);
-		const search = searchParams.get("search") || "";
-		const departemen = searchParams.get("departemen") || "";
-		const stts_aktif = searchParams.get("stts_aktif") || "";
-		const jenis_pegawai = searchParams.get("jenis_pegawai") || "";
-		const page = parseInt(searchParams.get("page") || "1");
-		const limit = parseInt(searchParams.get("limit") || "20");
-		const offset = (page - 1) * limit;
+		const rawPage = searchParams.get("page");
+		const rawLimit = searchParams.get("limit");
+		const page = rawPage ? toInt(rawPage) : 1;
+		const limit = rawLimit ? toInt(rawLimit) : 20;
 
-		let whereClause = "WHERE 1=1";
-		const params = [];
-
-		if (search) {
-			whereClause += " AND (p.nama LIKE ? OR p.nik LIKE ?)";
-			params.push(`%${search}%`, `%${search}%`);
-		}
-		if (departemen) {
-			whereClause += " AND p.departemen = ?";
-			params.push(departemen);
-		}
-		if (stts_aktif) {
-			whereClause += " AND p.stts_aktif = ?";
-			params.push(stts_aktif);
-		}
-		if (jenis_pegawai === "POLRI") {
-			whereClause += " AND p.stts_kerja = 'POL'";
-		} else if (jenis_pegawai === "PNS") {
-			whereClause += " AND p.stts_kerja = 'PNS'";
-		} else if (jenis_pegawai === "NON_PNS_POLRI") {
-			whereClause +=
-				" AND (p.stts_kerja NOT IN ('POL', 'PNS') OR p.stts_kerja IS NULL)";
+		if (page === undefined || limit === undefined) {
+			return NextResponse.json(
+				{ message: "Parameter page dan limit harus berupa angka" },
+				{ status: 400 }
+			);
 		}
 
-		const countResult = await rawQuery(
-			`SELECT COUNT(*) as total FROM pegawai p ${whereClause}`,
-			params,
-		);
-		const total = countResult[0]?.total || 0;
-		const totalPages = Math.ceil(total / limit);
+		const filter = {};
+		const search = searchParams.get("search");
+		const departemen = searchParams.get("departemen");
+		const sttsAktif = searchParams.get("stts_aktif");
+		const jenisPegawai = searchParams.get("jenis_pegawai");
+		if (search) filter.search = search;
+		if (departemen) filter.departemen = departemen;
+		if (sttsAktif) filter.sttsAktif = sttsAktif;
+		if (jenisPegawai) filter.jenisPegawai = jenisPegawai;
 
-		params.push(limit, offset);
-		const data = await rawQuery(
-			`
-			SELECT p.*, d.nama as nama_departemen, sk.ktg as nama_stts_kerja, kel.nama_kelompok as nama_pangkat,
-				tkj.threshold_persen,
-				tkj.bobot_jabatan,
-				tkj.bobot_personal,
-				COALESCE(jnj.indek, 0) as jnj_indek,
-				COALESCE(kel.indek, 0) as kel_indek,
-				COALESCE(res.indek, 0) as res_indek,
-				COALESCE(em.indek, 0) as em_indek,
-				COALESCE(pend.indek, 0) as pend_indek,
-				COALESCE(eval_latest.indek, 0) as eval_indek,
-				COALESCE(capai_latest.indek, 0) as capai_indek,
-				(
-					(
-						COALESCE(jnj.indek, 0) + 
-						COALESCE(kel.indek, 0) + 
-						COALESCE(res.indek, 0) + 
-						COALESCE(em.indek, 0)
-					) * (COALESCE(tkj.bobot_jabatan, 35.00) / 100)
-					+
-					(
-						COALESCE(pend.indek, 0) +
-						COALESCE(eval_latest.indek, 0) +
-						COALESCE(capai_latest.indek, 0)
-					) * (COALESCE(tkj.bobot_personal, 65.00) / 100)
-				) AS total_index_remunerasi
-			FROM pegawai p
-			LEFT JOIN departemen d ON p.departemen = d.dep_id
-			LEFT JOIN jnj_jabatan jnj ON p.jnj_jabatan = jnj.kode
-			LEFT JOIN kelompok_jabatan kel ON p.kode_kelompok = kel.kode_kelompok
-			LEFT JOIN threshold_kelompok_jabatan tkj ON p.kode_kelompok = tkj.kode_kelompok
-			LEFT JOIN resiko_kerja res ON p.kode_resiko = res.kode_resiko
-			LEFT JOIN emergency_index em ON p.kode_emergency = em.kode_emergency
-			LEFT JOIN pendidikan pend ON p.pendidikan = pend.tingkat
-			LEFT JOIN stts_kerja sk ON p.stts_kerja = sk.stts
-			
-			-- Join with latest evaluation index
-			LEFT JOIN (
-				SELECT ekp.id, ek.indek
-				FROM evaluasi_kinerja_pegawai ekp
-				JOIN evaluasi_kinerja ek ON ekp.kode_evaluasi = ek.kode_evaluasi
-				WHERE (ekp.id, ekp.tahun, ekp.bulan) IN (
-					SELECT id, MAX(tahun), MAX(bulan)
-					FROM evaluasi_kinerja_pegawai
-					GROUP BY id
-				)
-			) eval_latest ON p.id = eval_latest.id
-
-			-- Join with latest achievement index
-			LEFT JOIN (
-				SELECT pkp.id, pk.indek
-				FROM pencapaian_kinerja_pegawai pkp
-				JOIN pencapaian_kinerja pk ON pkp.kode_pencapaian = pk.kode_pencapaian
-				WHERE (pkp.id, pkp.tahun, pkp.bulan) IN (
-					SELECT id, MAX(tahun), MAX(bulan)
-					FROM pencapaian_kinerja_pegawai
-					GROUP BY id
-				)
-			) capai_latest ON p.id = capai_latest.id
-
-			${whereClause}
-			ORDER BY p.id ASC
-			LIMIT ? OFFSET ?
-		`,
-			params,
-		);
-
-		// Calculate total aggregate index (using the new formula) for all active employees
-		const totalAggregateResult = await rawQuery(`
-			SELECT SUM(
-				(
-					COALESCE(jnj.indek, 0) + 
-					COALESCE(kel.indek, 0) + 
-					COALESCE(res.indek, 0) + 
-					COALESCE(em.indek, 0)
-				) * (COALESCE(tkj.bobot_jabatan, 35.00) / 100)
-				+
-				(
-					COALESCE(pend.indek, 0) +
-					COALESCE(eval_latest.indek, 0) +
-					COALESCE(capai_latest.indek, 0)
-				) * (COALESCE(tkj.bobot_personal, 65.00) / 100)
-			) as total_aggregate
-			FROM pegawai p
-			LEFT JOIN jnj_jabatan jnj ON p.jnj_jabatan = jnj.kode
-			LEFT JOIN kelompok_jabatan kel ON p.kode_kelompok = kel.kode_kelompok
-			LEFT JOIN threshold_kelompok_jabatan tkj ON p.kode_kelompok = tkj.kode_kelompok
-			LEFT JOIN resiko_kerja res ON p.kode_resiko = res.kode_resiko
-			LEFT JOIN emergency_index em ON p.kode_emergency = em.kode_emergency
-			LEFT JOIN pendidikan pend ON p.pendidikan = pend.tingkat
-			LEFT JOIN (
-				SELECT ekp.id, ek.indek
-				FROM evaluasi_kinerja_pegawai ekp
-				JOIN evaluasi_kinerja ek ON ekp.kode_evaluasi = ek.kode_evaluasi
-				WHERE (ekp.id, ekp.tahun, ekp.bulan) IN (
-					SELECT id, MAX(tahun), MAX(bulan)
-					FROM evaluasi_kinerja_pegawai
-					GROUP BY id
-				)
-			) eval_latest ON p.id = eval_latest.id
-			LEFT JOIN (
-				SELECT pkp.id, pk.indek
-				FROM pencapaian_kinerja_pegawai pkp
-				JOIN pencapaian_kinerja pk ON pkp.kode_pencapaian = pk.kode_pencapaian
-				WHERE (pkp.id, pkp.tahun, pkp.bulan) IN (
-					SELECT id, MAX(tahun), MAX(bulan)
-					FROM pencapaian_kinerja_pegawai
-					GROUP BY id
-				)
-			) capai_latest ON p.id = capai_latest.id
-			WHERE p.stts_aktif = 'AKTIF'
-		`);
-
-		const totalAggregate = totalAggregateResult[0]?.total_aggregate || 1; // Avoid division by zero
-
-		// Calculate percentage based on Threshold
-		const dataWithPercentage = data.map((employee) => {
-			const totalIndex = parseFloat(employee.total_index_remunerasi || 0);
-			const threshold = parseFloat(employee.threshold_persen || 100);
-			// Percentage Achievement relative to Threshold
-			const percentage = (totalIndex / threshold) * 100;
-
-			return {
-				...employee,
-				remunerasi_percentage: percentage.toFixed(2),
-			};
+		const data = await gqlServer(PEGAWAI_LIST_QUERY, {
+			filter: Object.keys(filter).length > 0 ? filter : undefined,
+			page,
+			limit,
 		});
 
-		// Fetch stats for active employees following search and department filters
-		let statsWhereClause = "WHERE p.stts_aktif = 'AKTIF'";
-		const statsParams = [];
+		const list = data?.pegawaiManajemenList || {};
+		const rows = (list.data || []).map((item) => ({
+			...mapPegawaiBase(item),
+			nama_stts_kerja: item.namaSttsKerja,
+			nama_pangkat: item.namaPangkat,
+			threshold_persen: item.thresholdPersen,
+			bobot_jabatan: item.bobotJabatan,
+			bobot_personal: item.bobotPersonal,
+			jnj_indek: item.jnjIndek,
+			kel_indek: item.kelIndek,
+			res_indek: item.resIndek,
+			em_indek: item.emIndek,
+			pend_indek: item.pendIndek,
+			eval_indek: item.evalIndek,
+			capai_indek: item.capaiIndek,
+			remunerasi_percentage: item.remunerasiPercentage,
+		}));
 
-		if (search) {
-			statsWhereClause += " AND (p.nama LIKE ? OR p.nik LIKE ?)";
-			statsParams.push(`%${search}%`, `%${search}%`);
-		}
-		if (departemen) {
-			statsWhereClause += " AND p.departemen = ?";
-			statsParams.push(departemen);
-		}
-
-		const statsResult = await rawQuery(`
-			SELECT 
-				COUNT(*) as total_aktif,
-				SUM(CASE WHEN p.stts_kerja = 'POL' THEN 1 ELSE 0 END) as polri,
-				SUM(CASE WHEN p.stts_kerja = 'PNS' THEN 1 ELSE 0 END) as pns,
-				SUM(CASE WHEN p.stts_kerja NOT IN ('POL', 'PNS') OR p.stts_kerja IS NULL THEN 1 ELSE 0 END) as non_pns_polri
-			FROM pegawai p
-			${statsWhereClause}
-		`, statsParams);
-
-		const stats = {
-			total_aktif: parseInt(statsResult[0]?.total_aktif || 0, 10),
-			polri: parseInt(statsResult[0]?.polri || 0, 10),
-			pns: parseInt(statsResult[0]?.pns || 0, 10),
-			non_pns_polri: parseInt(statsResult[0]?.non_pns_polri || 0, 10),
-		};
-
+		const s = list.stats || {};
 		return NextResponse.json({
 			status: "success",
-			data: dataWithPercentage,
-			pagination: { page, limit, total, totalPages },
+			data: rows,
+			pagination: list.pagination || { page, limit, total: 0, totalPages: 0 },
 			meta: {
-				total_aggregate_index: totalAggregate,
+				total_aggregate_index: list.meta?.totalAggregateIndex ?? 1,
 			},
-			stats,
+			stats: {
+				total_aktif: s.totalAktif ?? 0,
+				polri: s.polri ?? 0,
+				pns: s.pns ?? 0,
+				non_pns_polri: s.nonPnsPolri ?? 0,
+			},
 		});
 	} catch (error) {
-		console.error("Error fetching pegawai:", error);
-		return NextResponse.json(
-			{ message: "Terjadi kesalahan saat mengambil data pegawai" },
-			{ status: 500 },
+		return handleRouteError(
+			error,
+			"Error fetching pegawai",
+			"Terjadi kesalahan saat mengambil data pegawai"
 		);
 	}
 }
@@ -231,79 +202,36 @@ export async function GET(request) {
 // POST - Insert pegawai baru
 export async function POST(request) {
 	try {
-		const user = await getUser();
-		if (!user) {
-			return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-		}
+		await requireAuthToken();
+		const body = await parseJsonBody(request);
+		if (!body) return invalidPayloadResponse();
 
-		const body = await request.json();
-
-		// Validasi NIK unique
-		const existingNik = await rawQuery("SELECT id FROM pegawai WHERE nik = ?", [
-			body.nik,
-		]);
-		if (existingNik.length > 0) {
+		if (!body.nik || !body.nama || !body.jbtn || !body.departemen) {
 			return NextResponse.json(
-				{ message: "NIK sudah terdaftar" },
-				{ status: 400 },
+				{ message: "NIK, nama, jabatan, dan departemen wajib diisi" },
+				{ status: 400 }
 			);
 		}
-
-		// Validasi field wajib
 		if (!body.tgl_lahir || !body.mulai_kerja) {
 			return NextResponse.json(
 				{ message: "Tanggal lahir dan mulai kerja wajib diisi" },
-				{ status: 400 },
+				{ status: 400 }
 			);
 		}
 
-		const pegawaiData = {
-			nik: body.nik,
-			nama: body.nama,
-			jk: body.jk || "Pria",
-			jbtn: body.jbtn,
-			jnj_jabatan: body.jnj_jabatan,
-			kode_kelompok: body.kode_kelompok,
-			kode_resiko: body.kode_resiko,
-			kode_emergency: body.kode_emergency,
-			departemen: body.departemen,
-			bidang: body.bidang,
-			stts_wp: body.stts_wp,
-			stts_kerja: body.stts_kerja,
-			npwp: body.npwp || "",
-			pendidikan: body.pendidikan,
-			gapok: parseFloat(body.gapok) || 0,
-			tmp_lahir: body.tmp_lahir || "",
-			tgl_lahir: body.tgl_lahir,
-			alamat: body.alamat || "",
-			kota: body.kota || "",
-			mulai_kerja: body.mulai_kerja,
-			ms_kerja: body.ms_kerja || "FT>1",
-			indexins: body.indexins || body.departemen,
-			bpd: body.bpd || "",
-			rekening: body.rekening || "",
-			stts_aktif: body.stts_aktif || "AKTIF",
-			wajibmasuk: parseInt(body.wajibmasuk) ?? 6,
-			pengurang: parseFloat(body.pengurang) || 0,
-			indek: parseInt(body.indek) ?? 0,
-			mulai_kontrak: body.mulai_kontrak || null,
-			cuti_diambil: parseInt(body.cuti_diambil) ?? 0,
-			dankes: parseFloat(body.dankes) || 0,
-			photo: body.photo || null,
-			no_ktp: body.no_ktp || "",
-		};
-
-		await insert({ table: "pegawai", data: pegawaiData });
+		await gqlServer(CREATE_PEGAWAI_MUTATION, {
+			input: buildPegawaiInput(body, true),
+		});
 
 		return NextResponse.json({
 			status: "success",
 			message: "Pegawai berhasil ditambahkan",
 		});
 	} catch (error) {
-		console.error("Error creating pegawai:", error);
-		return NextResponse.json(
-			{ message: "Terjadi kesalahan saat menambah pegawai" },
-			{ status: 500 },
+		return handleRouteError(
+			error,
+			"Error creating pegawai",
+			"Terjadi kesalahan saat menambah pegawai"
 		);
 	}
 }
@@ -311,91 +239,37 @@ export async function POST(request) {
 // PUT - Update pegawai
 export async function PUT(request) {
 	try {
-		const user = await getUser();
-		if (!user) {
-			return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-		}
+		await requireAuthToken();
+		const body = await parseJsonBody(request);
+		if (!body) return invalidPayloadResponse();
 
-		const body = await request.json();
-		const id = body.id;
-
+		const id = toInt(body.id);
 		if (!id) {
 			return NextResponse.json(
 				{ message: "ID pegawai harus diisi" },
-				{ status: 400 },
+				{ status: 400 }
 			);
 		}
 
-		// Validasi NIK unique (exclude current)
-		if (body.nik) {
-			const existingNik = await rawQuery(
-				"SELECT id FROM pegawai WHERE nik = ? AND id != ?",
-				[body.nik, id],
+		const input = buildPegawaiInput(body, false);
+		if (Object.keys(input).length === 0) {
+			return NextResponse.json(
+				{ message: "Tidak ada data yang diupdate" },
+				{ status: 400 }
 			);
-			if (existingNik.length > 0) {
-				return NextResponse.json(
-					{ message: "NIK sudah terdaftar" },
-					{ status: 400 },
-				);
-			}
 		}
 
-		const pegawaiData = {
-			nik: body.nik,
-			nama: body.nama,
-			jk: body.jk,
-			jbtn: body.jbtn,
-			jnj_jabatan: body.jnj_jabatan,
-			kode_kelompok: body.kode_kelompok,
-			kode_resiko: body.kode_resiko,
-			kode_emergency: body.kode_emergency,
-			departemen: body.departemen,
-			bidang: body.bidang,
-			stts_wp: body.stts_wp,
-			stts_kerja: body.stts_kerja,
-			npwp: body.npwp,
-			pendidikan: body.pendidikan,
-			gapok: parseFloat(body.gapok),
-			tmp_lahir: body.tmp_lahir,
-			tgl_lahir: body.tgl_lahir,
-			alamat: body.alamat,
-			kota: body.kota,
-			mulai_kerja: body.mulai_kerja,
-			ms_kerja: body.ms_kerja,
-			indexins: body.indexins || body.departemen,
-			bpd: body.bpd,
-			rekening: body.rekening,
-			stts_aktif: body.stts_aktif,
-			wajibmasuk: parseInt(body.wajibmasuk),
-			pengurang: parseFloat(body.pengurang),
-			indek: parseInt(body.indek),
-			mulai_kontrak: body.mulai_kontrak || null,
-			cuti_diambil: parseInt(body.cuti_diambil),
-			dankes: parseFloat(body.dankes),
-			photo: body.photo || null,
-			no_ktp: body.no_ktp,
-		};
-
-		// Remove undefined
-		Object.keys(pegawaiData).forEach((k) => {
-			if (pegawaiData[k] === undefined) delete pegawaiData[k];
-		});
-
-		await update({
-			table: "pegawai",
-			data: pegawaiData,
-			where: { id },
-		});
+		await gqlServer(UPDATE_PEGAWAI_MUTATION, { id, input });
 
 		return NextResponse.json({
 			status: "success",
 			message: "Pegawai berhasil diupdate",
 		});
 	} catch (error) {
-		console.error("Error updating pegawai:", error);
-		return NextResponse.json(
-			{ message: "Terjadi kesalahan saat mengupdate pegawai" },
-			{ status: 500 },
+		return handleRouteError(
+			error,
+			"Error updating pegawai",
+			"Terjadi kesalahan saat mengupdate pegawai"
 		);
 	}
 }
@@ -403,36 +277,29 @@ export async function PUT(request) {
 // DELETE - Hapus pegawai
 export async function DELETE(request) {
 	try {
-		const user = await getUser();
-		if (!user) {
-			return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-		}
-
+		await requireAuthToken();
 		const { searchParams } = new URL(request.url);
-		const id = searchParams.get("id");
+		const rawId = searchParams.get("id");
+		const id = toInt(rawId);
 
-		if (!id) {
+		if (!rawId || id === undefined) {
 			return NextResponse.json(
 				{ message: "ID pegawai harus diisi" },
-				{ status: 400 },
+				{ status: 400 }
 			);
 		}
 
-		await update({
-			table: "pegawai",
-			data: { stts_aktif: "KELUAR" },
-			where: { id: parseInt(id) },
-		});
+		await gqlServer(DELETE_PEGAWAI_MUTATION, { id });
 
 		return NextResponse.json({
 			status: "success",
 			message: "Pegawai berhasil diubah status menjadi KELUAR",
 		});
 	} catch (error) {
-		console.error("Error updating pegawai status:", error);
-		return NextResponse.json(
-			{ message: "Terjadi kesalahan saat mengubah status pegawai" },
-			{ status: 500 },
+		return handleRouteError(
+			error,
+			"Error updating pegawai status",
+			"Terjadi kesalahan saat mengubah status pegawai"
 		);
 	}
 }

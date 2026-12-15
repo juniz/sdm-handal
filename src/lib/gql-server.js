@@ -22,6 +22,12 @@ export async function requireAuthToken() {
 	return token;
 }
 
+function extractErrorMessage(orig, msg, fallback) {
+	return Array.isArray(orig?.message)
+		? String(orig.message[0] || fallback)
+		: String(orig?.message || msg || fallback);
+}
+
 /**
  * Execute an authenticated server-side GraphQL request using auth_token cookie.
  */
@@ -63,10 +69,43 @@ export async function gqlServer(query, variables = {}) {
 			origStatus === 400 ||
 			orig?.error === "Bad Request"
 		) {
-			const badMsg = Array.isArray(orig?.message)
-				? String(orig.message[0] || "Permintaan tidak valid")
-				: String(orig?.message || msg || "Permintaan tidak valid");
-			throw new GqlServerError(badMsg, 400);
+			throw new GqlServerError(
+				extractErrorMessage(orig, msg, "Permintaan tidak valid"),
+				400
+			);
+		}
+
+		if (
+			code === "FORBIDDEN" ||
+			origStatus === 403 ||
+			orig?.error === "Forbidden"
+		) {
+			throw new GqlServerError(
+				extractErrorMessage(orig, msg, "Akses ditolak"),
+				403
+			);
+		}
+
+		if (
+			code === "NOT_FOUND" ||
+			origStatus === 404 ||
+			orig?.error === "Not Found"
+		) {
+			throw new GqlServerError(
+				extractErrorMessage(orig, msg, "Data tidak ditemukan"),
+				404
+			);
+		}
+
+		if (
+			code === "CONFLICT" ||
+			origStatus === 409 ||
+			orig?.error === "Conflict"
+		) {
+			throw new GqlServerError(
+				extractErrorMessage(orig, msg, "Data sudah ada"),
+				409
+			);
 		}
 
 		throw new GqlServerError("Internal server error", 500);
@@ -75,6 +114,15 @@ export async function gqlServer(query, variables = {}) {
 	if (!res.ok) {
 		if (res.status === 400) {
 			throw new GqlServerError("Permintaan tidak valid", 400);
+		}
+		if (res.status === 403) {
+			throw new GqlServerError("Akses ditolak", 403);
+		}
+		if (res.status === 404) {
+			throw new GqlServerError("Data tidak ditemukan", 404);
+		}
+		if (res.status === 409) {
+			throw new GqlServerError("Data sudah ada", 409);
 		}
 		throw new GqlServerError("Internal server error", 500);
 	}
@@ -98,6 +146,27 @@ export function gqlErrorResponse(error, fallbackMessage, options = {}) {
 			? options.badRequestBody(error.message)
 			: { message: error.message };
 		return NextResponse.json(body, { status: 400 });
+	}
+
+	if (error?.status === 403) {
+		const body = options.forbiddenBody
+			? options.forbiddenBody(error.message)
+			: { message: error.message || "Akses ditolak" };
+		return NextResponse.json(body, { status: 403 });
+	}
+
+	if (error?.status === 404) {
+		const body = options.notFoundBody
+			? options.notFoundBody(error.message)
+			: { message: error.message };
+		return NextResponse.json(body, { status: 404 });
+	}
+
+	if (error?.status === 409) {
+		const body = options.conflictBody
+			? options.conflictBody(error.message)
+			: { message: error.message };
+		return NextResponse.json(body, { status: 409 });
 	}
 
 	return NextResponse.json(
