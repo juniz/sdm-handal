@@ -64,7 +64,7 @@ export const generatePrintHTML = (filterDate, rapatList) => {
 				html, body {
 					width: 210mm;
 					min-height: 297mm;
-					font-family: "Times New Roman", Times, serif;
+					font-family: "Arial Narrow", Arial, sans-serif;
 					font-size: 12pt;
 					line-height: 1.5;
 					color: #000000;
@@ -250,7 +250,7 @@ export const generatePrintHTML = (filterDate, rapatList) => {
 		</head>
 		<body style="font-weight: bold;">
 			<div class="row" style="margin-bottom: 20px;">
-				<div class="col-5 text-center fw-bold" style="font-size: 12px;">
+				<div class="col-5 text-center fw-bold" style="font-size: 12pt;">
 					POLRI DAERAH JAWA TIMUR<br>
 					BIDANG KEDOKTERAN DAN KESEHATAN<br>
 					<u>RUMAH SAKIT BHAYANGKARA TK. III NGANJUK</u>
@@ -258,24 +258,24 @@ export const generatePrintHTML = (filterDate, rapatList) => {
 				<div class="col"></div>
 				<div class="col"></div>
 			</div>
-			<div class="row p-3" style="font-size: 12px; margin-bottom: 15px;">
+			<div class="row p-3" style="font-size: 12pt; margin-bottom: 15px;">
 				<div class="col-12 text-center fw-bold">DAFTAR HADIR</div>
 			</div>
-			<div class="row" style="font-size: 12px; margin-bottom: 5px;">
+			<div class="row" style="font-size: 12pt; margin-bottom: 5px;">
 				<div class="col-2 fw-bold">HARI</div>
 				<div class="col-4">: ${hariFormatted}</div>
 				<div class="col-1 fw-bold">ACARA</div>
 				<div class="col-5">: .......................................................</div>
 			</div>
-			<div class="row" style="font-size: 12px; margin-bottom: 20px;">
+			<div class="row" style="font-size: 12pt; margin-bottom: 20px;">
 				<div class="col-2 fw-bold">TANGGAL</div>
 				<div class="col-4">: ${formatTanggalIndo(filterDate)}</div>
 				<div class="col-1 fw-bold">JUMLAH</div>
 				<div class="col-5">: ${sortedRapatList.length}</div>
 			</div>
-			<div class="row pt-3" style="margin-bottom: 30px;">
-				<div class="col-12">
-					<table class="table table-bordered border-dark" style="font-size: 12px; width: 100%; border-collapse: collapse;">
+			<div class="pt-3" style="margin-bottom: 30px;">
+				<div>
+					<table class="table table-bordered border-dark" style="font-size: 12pt; width: 100%; border-collapse: collapse;">
 						<thead>
 							<tr>
 								<th class="text-center fw-bold" style="width: 10%; border: 1px solid #000000; padding: 8px; text-align: center;">NO</th>
@@ -323,13 +323,13 @@ export const generatePrintHTML = (filterDate, rapatList) => {
 				</div>
 			</div>
 			<div class="row pt-3">
-				<div class="col-6 text-center" style="font-size: 12px;">
+				<div class="col-6 text-center" style="font-size: 12pt;">
 					Mengetahui<br>
 					KEPALA RUMAH SAKIT BHAYANGKARA TK.III NGANJUK<br><br><br><br><br>
 					drg. WAHYU ARI PRANANTO, M.A.R.S.<br>
 					<span style="text-decoration: overline;">AJUN KOMISARIS BESAR POLISI NRP 76030927</span>
 				</div>
-				<div class="col-6 text-center" style="font-size: 12px;">
+				<div class="col-6 text-center" style="font-size: 12pt;">
 					PEMIMPIN ACARA<br>
 					<br><br><br><br><br>
 					........................................<br>
