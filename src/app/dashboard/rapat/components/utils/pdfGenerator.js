@@ -378,10 +378,10 @@ export const generateDaftarHadirHTML = (filterDate, rapatList) => {
 	};
 
 	return `
-		<div style="font-family: Arial, sans-serif; padding: 20px; background-color: #ffffff; color: #000000; width: 210mm; min-height: 297mm; box-sizing: border-box; font-weight: bold;">
+		<div style="font-family: 'Arial Narrow', Arial, sans-serif; padding: 20px; background-color: #ffffff; color: #000000; width: 210mm; min-height: 297mm; box-sizing: border-box; font-weight: bold;">
 			<!-- Header dengan Bootstrap Grid -->
 			<div style="display: flex; width: 100%; margin-bottom: 30px;">
-				<div style="width: 41.66%; text-align: center; font-weight: bold; font-size: 12px;">
+				<div style="width: 41.66%; text-align: center; font-weight: bold; font-size: 12pt;">
 					POLRI DAERAH JAWA TIMUR<br>
 					BIDANG KEDOKTERAN DAN KESEHATAN<br>
 					<u>RUMAH SAKIT BHAYANGKARA TK. III NGANJUK</u>
@@ -391,12 +391,12 @@ export const generateDaftarHadirHTML = (filterDate, rapatList) => {
 			</div>
 			
 			<!-- Judul -->
-			<div style="text-align: center; font-weight: bold; font-size: 12px; margin-bottom: 30px; padding: 15px 0;">
+			<div style="text-align: center; font-weight: bold; font-size: 12pt; margin-bottom: 30px; padding: 15px 0;">
 				DAFTAR HADIR
 			</div>
 			
 			<!-- Info Rapat -->
-			<div style="margin-bottom: 25px; font-size: 12px;">
+			<div style="margin-bottom: 25px; font-size: 12pt;">
 				<div style="display: flex; margin-bottom: 5px;">
 					<div style="width: 16.66%;">HARI</div>
 					<div style="width: 33.33%;">: ${hariFormatted}</div>
@@ -412,7 +412,7 @@ export const generateDaftarHadirHTML = (filterDate, rapatList) => {
 			</div>
 			
 			<!-- Tabel Daftar Hadir -->
-			<table style="width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 40px; background-color: #ffffff; border: 1px solid #000000;">
+			<table style="width: 100%; border-collapse: collapse; font-size: 12pt; margin-bottom: 40px; background-color: #ffffff; border: 1px solid #000000;">
 				<thead>
 					<tr>
 						<th style="border: 1px solid #000000; padding: 8px; text-align: center; width: 10%; color: #000000; background-color: #ffffff; font-weight: bold;">NO</th>
@@ -461,13 +461,13 @@ export const generateDaftarHadirHTML = (filterDate, rapatList) => {
 			<!-- Footer -->
 			<div style="margin-top: 60px; padding-top: 15px;">
 				<div style="display: flex; width: 100%;">
-					<div style="width: 50%; text-align: center; font-size: 12px;">
+					<div style="width: 50%; text-align: center; font-size: 12pt;">
 						Mengetahui<br>
 						KEPALA RUMAH SAKIT BHAYANGKARA TK.III NGANJUK<br><br><br><br><br>
 						drg. WAHYU ARI PRANANTO, M.A.R.S.<br>
 						<span style="text-decoration: overline;">AJUN KOMISARIS BESAR POLISI NRP 76030927</span>
 					</div>
-					<div style="width: 50%; text-align: center; font-size: 12px;">
+					<div style="width: 50%; text-align: center; font-size: 12pt;">
 						PEMIMPIN ACARA<br>
 						<br><br><br><br><br>
 						........................................<br>
@@ -498,7 +498,7 @@ export const exportToPDF = async (filterDate, rapatList) => {
 		element.style.width = "210mm";
 		element.style.backgroundColor = "#ffffff";
 		element.style.padding = "20px";
-		element.style.fontFamily = "Arial, sans-serif";
+		element.style.fontFamily = "'Arial Narrow', Arial, sans-serif";
 
 		// Tambahkan ke DOM
 		document.body.appendChild(element);
