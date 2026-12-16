@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import moment from "moment";
 import { 
 	Calendar as CalendarIcon, 
@@ -30,12 +30,7 @@ export default function RiwayatPenilaianPage() {
 	const [isModalOpen, setIsModalOpen] = useState(false);
 	const [errorMsg, setErrorMsg] = useState("");
 
-	useEffect(() => {
-		loadHistory();
-	// eslint-disable-next-line react-hooks/exhaustive-deps -- hanya load saat bulan/tahun berubah; loadHistory dideklarasikan setelah effect
-	}, [currentMonth, currentYear]);
-
-	const loadHistory = async () => {
+	const loadHistory = useCallback(async () => {
 		setLoading(true);
 		setErrorMsg("");
 		try {
@@ -57,7 +52,11 @@ export default function RiwayatPenilaianPage() {
 		} finally {
 			setLoading(false);
 		}
-	};
+	}, [currentMonth, currentYear]);
+
+	useEffect(() => {
+		loadHistory();
+	}, [loadHistory]);
 
 	const handlePrevMonth = () => {
 		let m = moment(`${currentYear}-${currentMonth}-01`, "YYYY-MM-DD").subtract(1, "month");

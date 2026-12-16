@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { 
 	Plus, 
@@ -64,13 +64,30 @@ export default function MasterKegiatanKerjaPage() {
 		return () => clearTimeout(timer);
 	}, [searchQuery]);
 
+	const loadMasterList = useCallback(async (currentPage = page, currentLimit = limit, currentSearch = debouncedSearchQuery, currentDept = selectedDeptFilter) => {
+		setLoading(true);
+		setErrorMsg("");
+		try {
+			const res = await fetch(`/api/penilaian/master-kegiatan?page=${currentPage}&limit=${currentLimit}&search=${encodeURIComponent(currentSearch)}&dept=${currentDept}`);
+			if (!res.ok) throw new Error("Gagal mengambil template kegiatan");
+			const data = await res.json();
+			setMasterList(data.data || []);
+			setTotalPages(data.pagination?.totalPages || 1);
+			setTotalRecords(data.pagination?.total || 0);
+		} catch (err) {
+			console.error(err);
+			setErrorMsg(err.message);
+		} finally {
+			setLoading(false);
+		}
+	}, [page, limit, debouncedSearchQuery, selectedDeptFilter]);
+
 	// Fetch data when filters/pagination changes
 	useEffect(() => {
 		if (userProfile) {
 			loadMasterList(page, limit, debouncedSearchQuery, selectedDeptFilter);
 		}
-	// eslint-disable-next-line react-hooks/exhaustive-deps -- dipicu page/limit/pencarian/filter/profil yang diteruskan sebagai argumen; loadMasterList dideklarasikan setelah effect
-	}, [page, limit, debouncedSearchQuery, selectedDeptFilter, userProfile]);
+	}, [page, limit, debouncedSearchQuery, selectedDeptFilter, userProfile, loadMasterList]);
 
 	// Reset page to 1 on query/filter changes
 	useEffect(() => {
@@ -88,24 +105,6 @@ export default function MasterKegiatanKerjaPage() {
 			}
 		} catch (err) {
 			console.error("Gagal memuat profil pengguna:", err);
-		}
-	};
-
-	const loadMasterList = async (currentPage = page, currentLimit = limit, currentSearch = debouncedSearchQuery, currentDept = selectedDeptFilter) => {
-		setLoading(true);
-		setErrorMsg("");
-		try {
-			const res = await fetch(`/api/penilaian/master-kegiatan?page=${currentPage}&limit=${currentLimit}&search=${encodeURIComponent(currentSearch)}&dept=${currentDept}`);
-			if (!res.ok) throw new Error("Gagal mengambil template kegiatan");
-			const data = await res.json();
-			setMasterList(data.data || []);
-			setTotalPages(data.pagination?.totalPages || 1);
-			setTotalRecords(data.pagination?.total || 0);
-		} catch (err) {
-			console.error(err);
-			setErrorMsg(err.message);
-		} finally {
-			setLoading(false);
 		}
 	};
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Download, Printer } from "lucide-react";
 import { generateSlipGajiPDF, getSlipGajiPDFBlob } from "@/components/penggajian/utils/pdfSlipGenerator";
@@ -41,12 +41,7 @@ export default function SlipGajiPage() {
 	const [downloading, setDownloading] = useState(false);
 	const [pdfUrl, setPdfUrl] = useState(null);
 
-	useEffect(() => {
-		fetchSlipGaji();
-	// eslint-disable-next-line react-hooks/exhaustive-deps -- hanya fetch saat params.id berubah; fetchSlipGaji dideklarasikan setelah effect
-	}, [params.id]);
-
-	const fetchSlipGaji = async () => {
+	const fetchSlipGaji = useCallback(async () => {
 		try {
 			setLoading(true);
 			setError(null);
@@ -77,16 +72,13 @@ export default function SlipGajiPage() {
 		} finally {
 			setLoading(false);
 		}
-	};
+	}, [params.id]);
 
 	useEffect(() => {
-		if (gajiData && pegawaiData) {
-			generatePreview();
-		}
-	// eslint-disable-next-line react-hooks/exhaustive-deps -- hanya generate saat data slip dan pegawai tersedia; generatePreview dideklarasikan setelah effect
-	}, [gajiData, pegawaiData]);
+		fetchSlipGaji();
+	}, [fetchSlipGaji]);
 
-	const generatePreview = async () => {
+	const generatePreview = useCallback(async () => {
 		try {
 			const blob = await getSlipGajiPDFBlob(gajiData, pegawaiData);
 			const url = URL.createObjectURL(blob);
@@ -94,7 +86,13 @@ export default function SlipGajiPage() {
 		} catch (err) {
 			console.error("Error generating preview:", err);
 		}
-	};
+	}, [gajiData, pegawaiData]);
+
+	useEffect(() => {
+		if (gajiData && pegawaiData) {
+			generatePreview();
+		}
+	}, [gajiData, pegawaiData, generatePreview]);
 
 	const handleDownloadPDF = async () => {
 		if (!gajiData || !pegawaiData) return;
