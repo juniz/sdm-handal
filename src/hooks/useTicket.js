@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 
 const useTicket = () => {
 	const [tickets, setTickets] = useState([]);
@@ -41,7 +41,7 @@ const useTicket = () => {
 	};
 
 	// Fetch tickets
-	const fetchTickets = async (page = 1) => {
+	const fetchTickets = useCallback(async (page = 1) => {
 		setLoading(true);
 		try {
 			const params = new URLSearchParams({
@@ -71,7 +71,7 @@ const useTicket = () => {
 		} finally {
 			setLoading(false);
 		}
-	};
+	}, [filters, pagination.limit]);
 
 	// Create ticket
 	const createTicket = async (formData) => {
@@ -180,6 +180,7 @@ const useTicket = () => {
 	useEffect(() => {
 		fetchMasterData();
 		fetchTickets();
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- fetch awal hanya sekali saat mount; fetchTickets berubah saat filter berubah dan tidak boleh memicu ulang fetch awal
 	}, []);
 
 	// Effect untuk fetch data saat filter berubah
@@ -189,7 +190,7 @@ const useTicket = () => {
 		}, 500);
 
 		return () => clearTimeout(timeoutId);
-	}, [filters]);
+	}, [fetchTickets]);
 
 	return {
 		tickets,

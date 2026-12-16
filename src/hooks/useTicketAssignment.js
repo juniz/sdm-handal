@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 
 const useTicketAssignment = () => {
 	const [tickets, setTickets] = useState([]);
@@ -75,7 +75,7 @@ const useTicketAssignment = () => {
 	};
 
 	// Fetch tickets for assignment
-	const fetchTickets = async (page = 1) => {
+	const fetchTickets = useCallback(async (page = 1) => {
 		setLoading(true);
 		try {
 			const params = new URLSearchParams({
@@ -106,7 +106,7 @@ const useTicketAssignment = () => {
 		} finally {
 			setLoading(false);
 		}
-	};
+	}, [filters, pagination.limit]);
 
 	// Assign ticket to IT employee
 	const assignTicket = async (ticketId, assignedTo) => {
@@ -202,6 +202,7 @@ const useTicketAssignment = () => {
 		fetchMasterData();
 		fetchItEmployees();
 		fetchTickets();
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- fetch awal hanya sekali saat mount; fetchTickets berubah saat filter berubah dan tidak boleh memicu ulang fetch awal
 	}, []);
 
 	// Effect untuk fetch data saat filter berubah
@@ -211,7 +212,7 @@ const useTicketAssignment = () => {
 		}, 500);
 
 		return () => clearTimeout(timeoutId);
-	}, [filters]);
+	}, [fetchTickets]);
 
 	return {
 		tickets,

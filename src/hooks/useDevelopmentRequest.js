@@ -110,6 +110,7 @@ export const useDevelopmentRequest = (initialFilters = {}) => {
 	useEffect(() => {
 		setCurrentPage(1);
 		fetchData(true);
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- fetchData berubah saat currentPage berubah (load more); memasukkannya akan mereset halaman ke 1 dan fetch ulang
 	}, [
 		filters.status,
 		filters.priority,

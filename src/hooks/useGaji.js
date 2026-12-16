@@ -186,6 +186,7 @@ export function useGaji() {
 	// Fetch on mount and when filters change
 	useEffect(() => {
 		fetchGaji();
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- sengaja hanya dipicu field filter primitif, bukan objek filters/fetchGaji, agar tidak fetch ulang saat objek filters dibuat ulang dengan nilai sama
 	}, [filters.periode_tahun, filters.periode_bulan, filters.search]);
 
 	return {
