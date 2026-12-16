@@ -43,6 +43,7 @@ const SignatureImage = ({ base64Data, signatureData, className = "", nama = "" }
 
 	return (
 		<div className="relative inline-block">
+			{/* eslint-disable-next-line @next/next/no-img-element -- tanda tangan base64 */}
 			<img
 				src={normalizedBase64}
 				alt={nama ? `Tanda Tangan ${nama}` : "Tanda Tangan Peserta"}
