@@ -27,12 +27,7 @@ const getPriorityColor = (priority) => {
 	}
 };
 
-const FloatingNotification = () => {
-	// Disable notifications jika environment variable diset ke true
-	if (process.env.NEXT_PUBLIC_DISABLE_NOTIFICATIONS === "true") {
-		return null;
-	}
-
+const FloatingNotificationContent = () => {
 	const {
 		notifications,
 		unreadCount,
@@ -302,6 +297,16 @@ const FloatingNotification = () => {
 			</AnimatePresence>
 		</>
 	);
+};
+
+const FloatingNotification = () => {
+	// Disable notifications jika environment variable diset ke true.
+	// Dicek di pembungkus agar hook (fetch + polling) tidak jalan sama sekali.
+	if (process.env.NEXT_PUBLIC_DISABLE_NOTIFICATIONS === "true") {
+		return null;
+	}
+
+	return <FloatingNotificationContent />;
 };
 
 export default FloatingNotification;

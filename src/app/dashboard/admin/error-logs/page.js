@@ -733,7 +733,7 @@ const ErrorLogsPage = () => {
 											>
 												<option value="FIXED">Fixed</option>
 												<option value="WORKAROUND">Workaround</option>
-												<option value="WONT_FIX">Won't Fix</option>
+												<option value="WONT_FIX">Won&apos;t Fix</option>
 												<option value="DUPLICATE">Duplicate</option>
 											</select>
 										</div>

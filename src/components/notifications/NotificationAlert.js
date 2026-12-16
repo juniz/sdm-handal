@@ -10,12 +10,7 @@ import {
 import useNotifications from "@/hooks/useNotifications";
 import { useUser } from "@/hooks/useUser";
 
-const NotificationAlert = () => {
-	// Disable notifications jika environment variable diset ke true
-	if (process.env.NEXT_PUBLIC_DISABLE_NOTIFICATIONS === "true") {
-		return null;
-	}
-
+const NotificationAlertContent = () => {
 	const { notifications, markAsRead } = useNotifications();
 	const { user } = useUser();
 
@@ -146,6 +141,16 @@ const NotificationAlert = () => {
 			)}
 		</div>
 	);
+};
+
+const NotificationAlert = () => {
+	// Disable notifications jika environment variable diset ke true.
+	// Dicek di pembungkus agar hook (fetch + polling) tidak jalan sama sekali.
+	if (process.env.NEXT_PUBLIC_DISABLE_NOTIFICATIONS === "true") {
+		return null;
+	}
+
+	return <NotificationAlertContent />;
 };
 
 export default NotificationAlert;

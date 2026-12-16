@@ -1447,7 +1447,7 @@ export default function PelaporanPerilakuPage() {
                 </div>
                 <h3 className="text-base font-semibold text-slate-800">Belum Ada Riwayat Aduan</h3>
                 <p className="text-xs text-slate-500">
-                  Anda belum pernah mengajukan aduan insiden. Jika Anda mengalami atau menyaksikan pelanggaran, buat laporan pada tab "Buat Laporan Baru".
+                  Anda belum pernah mengajukan aduan insiden. Jika Anda mengalami atau menyaksikan pelanggaran, buat laporan pada tab &quot;Buat Laporan Baru&quot;.
                 </p>
                 <Button
                   variant="outline"

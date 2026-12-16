@@ -935,7 +935,7 @@ export default function AdminPushNotificationPage() {
 								Isi Pesan:
 							</p>
 							<p className="text-slate-700 italic bg-slate-50 p-2.5 rounded border border-slate-100 leading-relaxed">
-								"{message}"
+								&quot;{message}&quot;
 							</p>
 
 							{url && (

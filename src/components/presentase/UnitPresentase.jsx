@@ -610,8 +610,8 @@ export default function UnitPresentase({ onDataChange }) {
 							Konfirmasi Hapus
 						</DialogTitle>
 						<DialogDescription>
-							Apakah Anda yakin ingin menghapus unit "
-							{selectedUnit?.nama_departemen}"? Semua alokasi pegawai di unit
+							Apakah Anda yakin ingin menghapus unit &quot;
+							{selectedUnit?.nama_departemen}&quot;? Semua alokasi pegawai di unit
 							ini juga akan terhapus.
 						</DialogDescription>
 					</DialogHeader>

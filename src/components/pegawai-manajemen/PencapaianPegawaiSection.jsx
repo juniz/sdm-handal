@@ -455,7 +455,7 @@ export default function PencapaianPegawaiSection() {
 									</div>
 									{item.keterangan && (
 										<p className="text-[11px] text-slate-500 italic px-1">
-											"{item.keterangan}"
+											&quot;{item.keterangan}&quot;
 										</p>
 									)}
 								</div>
