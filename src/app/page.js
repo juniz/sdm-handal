@@ -137,11 +137,13 @@ export default function LoginPage() {
 				}
 			})
 			.catch(() => {});
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- cek konfigurasi Turnstile dari server hanya sekali saat mount; siteKey dibandingkan di dalam dan tidak boleh memicu cek ulang
 	}, []);
 
 	useEffect(() => {
 		if (!mounted) return;
 		renderTurnstile(siteKey);
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- widget Turnstile dirender ulang hanya saat mounted/siteKey berubah; renderTurnstile dibuat ulang tiap render
 	}, [mounted, siteKey]);
 
 	useEffect(() => {

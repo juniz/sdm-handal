@@ -111,6 +111,7 @@ export default function MonthlyAttendanceReport() {
 	// Initial load
 	useEffect(() => {
 		fetchData();
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- fetch awal hanya sekali saat mount; perubahan filter/pagination ditangani effect di bawah
 	}, []);
 
 	// Refetch when applied filters or pagination changes
@@ -118,6 +119,7 @@ export default function MonthlyAttendanceReport() {
 		if (!loading) {
 			fetchData();
 		}
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- guard !loading sengaja tidak jadi pemicu; memasukkannya membuat fetch berulang tiap loading selesai
 	}, [appliedFilters, pagination, worstPagination, fetchData]);
 
 	// Filter departments based on search

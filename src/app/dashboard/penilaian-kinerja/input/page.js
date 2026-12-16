@@ -113,11 +113,13 @@ function DailyInputContent() {
 		};
 
 		resolveWorkDate();
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- tanggal kerja hanya di-resolve sekali saat mount; searchParams berubah saat URL berubah dan tidak boleh mereset tanggal
 	}, []);
 
 	useEffect(() => {
 		if (!selectedDate) return; // wait until date is resolved
 		loadDailyData();
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- hanya load saat selectedDate berubah; loadDailyData dideklarasikan setelah effect
 	}, [selectedDate]);
 
 	useEffect(() => {

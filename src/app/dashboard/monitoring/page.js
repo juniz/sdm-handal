@@ -310,6 +310,7 @@ export default function MonitoringPage() {
     } finally {
       setIsLoading(false);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchData hanya perlu berubah saat dateRange/fetchCronJobs berubah; buildDateParams dibuat ulang tiap render dan membaca dateRange yang sudah ada di dependency
   }, [dateRange, fetchCronJobs]);
 
   const handleRealtimeLog = (payload) => {
@@ -486,6 +487,7 @@ export default function MonitoringPage() {
       if (es) { es.close(); }
       setIsConnected(false);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- koneksi realtime (SSE) dibuat sekali per status pause; handleRealtimeLog dibuat ulang tiap render dan akan menyambung ulang SSE
   }, [isPaused]);
 
   // --- SVG CHARTS ---

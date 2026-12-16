@@ -193,6 +193,7 @@ export default function DevelopmentRequestsPage() {
 	useEffect(() => {
 		setCurrentPage(1);
 		fetchData(true);
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- hanya dipicu filter ini; fetchData berubah saat currentPage berubah (load more) dan akan mereset halaman ke 1
 	}, [
 		selectedStatus,
 		selectedPriority,

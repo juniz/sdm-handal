@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -52,7 +52,7 @@ export default function SecurityMonitoringPage() {
 	const [showFilters, setShowFilters] = useState(false);
 
 	// Fetch security data
-	const fetchSecurityData = async () => {
+	const fetchSecurityData = useCallback(async () => {
 		setLoading(true);
 		try {
 			const [logsRes, statsRes, suspiciousRes] = await Promise.all([
@@ -82,11 +82,11 @@ export default function SecurityMonitoringPage() {
 		} finally {
 			setLoading(false);
 		}
-	};
+	}, [selectedDate, filterRisk, searchEmployee]);
 
 	useEffect(() => {
 		fetchSecurityData();
-	}, [selectedDate, filterRisk, searchEmployee]);
+	}, [fetchSecurityData]);
 
 	// Format functions
 	const formatTime = (timestamp) => {

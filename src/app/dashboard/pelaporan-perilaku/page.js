@@ -254,6 +254,7 @@ export default function PelaporanPerilakuPage() {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- listener keyboard dipasang ulang saat previewImage/index/list berubah (state yang dipakai handler); handlers dibuat ulang tiap render
   }, [previewImage, previewImageIndex, previewImageList]);
 
   // 1. Load User Info & Pegawai Master List
@@ -529,6 +530,7 @@ export default function PelaporanPerilakuPage() {
     } else if (activeTab === "admin" && isAdmin) {
       loadAdminReports();
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- hanya fetch saat tab/isAdmin berubah; loadMyReports/loadAdminReports dibuat ulang tiap render
   }, [activeTab, isAdmin]);
 
   // 6. Form Validation & Submission

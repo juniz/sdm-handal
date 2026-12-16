@@ -32,6 +32,7 @@ export default function RiwayatPenilaianPage() {
 
 	useEffect(() => {
 		loadHistory();
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- hanya load saat bulan/tahun berubah; loadHistory dideklarasikan setelah effect
 	}, [currentMonth, currentYear]);
 
 	const loadHistory = async () => {
