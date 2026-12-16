@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import useLatestCallback from "@/hooks/useLatestCallback";
 import {
 	Table,
 	TableBody,
@@ -493,10 +494,13 @@ export default function CutiList() {
 		}
 	};
 
-	useEffect(() => {
+	const onMount = useLatestCallback(() => {
 		fetchCuti();
-	// eslint-disable-next-line react-hooks/exhaustive-deps -- fetch awal hanya sekali saat mount; fetchCuti dibuat ulang tiap render
-	}, []);
+	});
+
+	useEffect(() => {
+		onMount();
+	}, [onMount]);
 
 	useEffect(() => {
 		fetchCuti(filterDate, 1);

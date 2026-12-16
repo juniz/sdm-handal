@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import useLatestCallback from "./useLatestCallback";
 
 const useTicketAssignment = () => {
 	const [tickets, setTickets] = useState([]);
@@ -196,14 +197,17 @@ const useTicketAssignment = () => {
 		}
 	};
 
-	// Effect untuk fetch data awal
-	useEffect(() => {
+	const onMount = useLatestCallback(() => {
 		fetchCurrentUser();
 		fetchMasterData();
 		fetchItEmployees();
 		fetchTickets();
-		// eslint-disable-next-line react-hooks/exhaustive-deps -- fetch awal hanya sekali saat mount; fetchTickets berubah saat filter berubah dan tidak boleh memicu ulang fetch awal
-	}, []);
+	});
+
+	// Effect untuk fetch data awal
+	useEffect(() => {
+		onMount();
+	}, [onMount]);
 
 	// Effect untuk fetch data saat filter berubah
 	useEffect(() => {

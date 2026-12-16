@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback, Suspense } from "react";
+import useLatestCallback from "@/hooks/useLatestCallback";
 import { useSearchParams } from "next/navigation";
 import moment from "moment";
 import { 
@@ -60,10 +61,7 @@ function DailyInputContent() {
 
 	const searchParams = useSearchParams();
 
-	// Resolve the active work date on mount.
-	// For night-shift workers (jam_pulang < jam_masuk) who are past midnight,
-	// the "work date" is still yesterday until the shift ends.
-	useEffect(() => {
+	const onMount = useLatestCallback(() => {
 		const resolveWorkDate = async () => {
 			const paramTanggal = searchParams.get("tanggal");
 			if (paramTanggal && /^\d{4}-\d{2}-\d{2}$/.test(paramTanggal)) {
@@ -113,8 +111,14 @@ function DailyInputContent() {
 		};
 
 		resolveWorkDate();
-	// eslint-disable-next-line react-hooks/exhaustive-deps -- tanggal kerja hanya di-resolve sekali saat mount; searchParams berubah saat URL berubah dan tidak boleh mereset tanggal
-	}, []);
+	});
+
+	// Resolve the active work date on mount.
+	// For night-shift workers (jam_pulang < jam_masuk) who are past midnight,
+	// the "work date" is still yesterday until the shift ends.
+	useEffect(() => {
+		onMount();
+	}, [onMount]);
 
 	const loadDailyData = useCallback(async () => {
 		setLoading(true);

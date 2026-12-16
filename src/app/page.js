@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { UserRound, KeyRound, ShieldCheck, ActivitySquare } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
+import useLatestCallback from "@/hooks/useLatestCallback";
 import Script from "next/script";
 import {
 	setClientToken,
@@ -80,8 +81,7 @@ export default function LoginPage() {
 		}
 	};
 
-	// Delay rendering of animation classes to avoid hydration mismatch, and auth checks
-	useEffect(() => {
+	const onMount = useLatestCallback(() => {
 		setMounted(true);
 
 		// Parse query parameters
@@ -137,8 +137,12 @@ export default function LoginPage() {
 				}
 			})
 			.catch(() => {});
-	// eslint-disable-next-line react-hooks/exhaustive-deps -- cek konfigurasi Turnstile dari server hanya sekali saat mount; siteKey dibandingkan di dalam dan tidak boleh memicu cek ulang
-	}, []);
+	});
+
+	// Delay rendering of animation classes to avoid hydration mismatch, and auth checks
+	useEffect(() => {
+		onMount();
+	}, [onMount]);
 
 	useEffect(() => {
 		if (!mounted) return;
