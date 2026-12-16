@@ -1,5 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 
+// Office coordinates (should be from environment variables)
+const OFFICE_COORDS = {
+	latitude: parseFloat(process.env.NEXT_PUBLIC_OFFICE_LAT || "-7.9797"),
+	longitude: parseFloat(process.env.NEXT_PUBLIC_OFFICE_LNG || "112.6304"),
+	radius: parseFloat(process.env.NEXT_PUBLIC_ALLOWED_RADIUS || "500"), // meters
+};
+
 const useLocationSecurity = (options = {}) => {
 	const {
 		enableHighAccuracy = true,
@@ -28,13 +35,6 @@ const useLocationSecurity = (options = {}) => {
 	const watchIdRef = useRef(null);
 	const lastLocationRef = useRef(null);
 	const locationHistoryRef = useRef([]);
-
-	// Office coordinates (should be from environment variables)
-	const OFFICE_COORDS = {
-		latitude: parseFloat(process.env.NEXT_PUBLIC_OFFICE_LAT || "-7.9797"),
-		longitude: parseFloat(process.env.NEXT_PUBLIC_OFFICE_LNG || "112.6304"),
-		radius: parseFloat(process.env.NEXT_PUBLIC_ALLOWED_RADIUS || "500"), // meters
-	};
 
 	// Calculate distance between two coordinates
 	const calculateDistance = useCallback((lat1, lon1, lat2, lon2) => {
