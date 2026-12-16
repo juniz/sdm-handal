@@ -454,11 +454,15 @@ export default function DaftarIzin() {
 		onMount();
 	}, [onMount]);
 
-	useEffect(() => {
+	// Hanya fetch ulang saat filterDate berubah; fetchIzin membaca state lain yang tidak boleh memicu fetch
+	const onFilterDateChange = useLatestCallback(() => {
 		// Reset halaman ke 1 ketika filter berubah
 		fetchIzin(filterDate, 1);
-	// eslint-disable-next-line react-hooks/exhaustive-deps -- hanya fetch ulang saat filterDate berubah; fetchIzin dibuat ulang tiap render dan membaca state lain yang tidak boleh memicu fetch
-	}, [filterDate]);
+	});
+
+	useEffect(() => {
+		onFilterDateChange();
+	}, [filterDate, onFilterDateChange]);
 
 	const handlePageChange = (page) => {
 		fetchIzin(filterDate, page);

@@ -502,10 +502,14 @@ export default function CutiList() {
 		onMount();
 	}, [onMount]);
 
-	useEffect(() => {
+	// Hanya fetch ulang saat filterDate berubah; fetchCuti membaca state lain yang tidak boleh memicu fetch
+	const onFilterDateChange = useLatestCallback(() => {
 		fetchCuti(filterDate, 1);
-	// eslint-disable-next-line react-hooks/exhaustive-deps -- hanya fetch ulang saat filterDate berubah; fetchCuti dibuat ulang tiap render dan membaca state lain yang tidak boleh memicu fetch
-	}, [filterDate]);
+	});
+
+	useEffect(() => {
+		onFilterDateChange();
+	}, [filterDate, onFilterDateChange]);
 
 	const handlePageChange = (page) => {
 		fetchCuti(filterDate, page);

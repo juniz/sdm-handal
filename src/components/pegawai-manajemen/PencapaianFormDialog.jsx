@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import useLatestCallback from "@/hooks/useLatestCallback";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -124,7 +125,8 @@ export default function PencapaianFormDialog({
 		[pegawai?.id, historyPage, hasMoreHistory, historyLoading],
 	);
 
-	useEffect(() => {
+	// Dipicu hanya oleh open/pegawai id; fetchHistory berubah saat state history berubah
+	const onHistoryTargetChange = useLatestCallback(() => {
 		if (open && pegawai?.id) {
 			// Initial fetch or reset when modal opens
 			setHistoryData([]);
@@ -132,16 +134,23 @@ export default function PencapaianFormDialog({
 			setHasMoreHistory(true);
 			fetchHistory(true);
 		}
-		// eslint-disable-next-line react-hooks/exhaustive-deps -- dipicu hanya oleh open/pegawai id/formData.id; fetchHistory dibuat ulang tiap render dan akan memicu fetch ulang
-	}, [open, pegawai?.id]);
+	});
 
-	// Trigger fetch when historyPage changes (for pagination/infinite scroll)
 	useEffect(() => {
+		onHistoryTargetChange();
+	}, [open, pegawai?.id, onHistoryTargetChange]);
+
+	// Hanya fetch halaman berikutnya saat historyPage berubah; fetchHistory/open tidak boleh memicu ulang
+	const onHistoryPageChange = useLatestCallback(() => {
 		if (open && historyPage > 1) {
 			fetchHistory(false);
 		}
-		// eslint-disable-next-line react-hooks/exhaustive-deps -- hanya fetch halaman berikutnya saat historyPage berubah; fetchHistory/open tidak boleh memicu ulang
-	}, [historyPage]);
+	});
+
+	// Trigger fetch when historyPage changes (for pagination/infinite scroll)
+	useEffect(() => {
+		onHistoryPageChange();
+	}, [historyPage, onHistoryPageChange]);
 
 	// Intersection Observer for lazy loading
 	useEffect(() => {

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import useLatestCallback from "@/hooks/useLatestCallback";
 import { TrendingUp, Loader2, PlayCircle, CheckCircle } from "lucide-react";
 import { getClientToken } from "@/lib/client-auth";
 
@@ -36,12 +37,16 @@ export default function ProgressTracker({
 		"UAT",
 	].includes(request?.current_status);
 
-	useEffect(() => {
+	// Hanya fetch saat request_id berubah; fetchProgress dibuat ulang tiap render
+	const onRequestChange = useLatestCallback(() => {
 		if (request?.request_id) {
 			fetchProgress();
 		}
-		// eslint-disable-next-line react-hooks/exhaustive-deps -- hanya fetch saat request_id berubah; fetchProgress dibuat ulang tiap render
-	}, [request?.request_id]);
+	});
+
+	useEffect(() => {
+		onRequestChange();
+	}, [request?.request_id, onRequestChange]);
 
 	const fetchProgress = async () => {
 		try {

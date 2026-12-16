@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import useLatestCallback from "@/hooks/useLatestCallback";
 import {
 	UserPlus,
 	User,
@@ -100,12 +101,16 @@ export default function AssignmentPanel({
 
 	const [validationError, setValidationError] = useState("");
 
-	useEffect(() => {
+	// Hanya fetch saat request_id/isUserFromIT berubah; request/canAssign/isAssigned/fetchAssignmentData berubah tiap render
+	const onAssignmentTargetChange = useLatestCallback(() => {
 		if (request && isUserFromIT && (canAssign || isAssigned)) {
 			fetchAssignmentData();
 		}
-		// eslint-disable-next-line react-hooks/exhaustive-deps -- hanya fetch saat request_id/isUserFromIT berubah; request/canAssign/isAssigned/fetchAssignmentData berubah tiap render dan akan memicu fetch ulang
-	}, [request?.request_id, isUserFromIT]);
+	});
+
+	useEffect(() => {
+		onAssignmentTargetChange();
+	}, [request?.request_id, isUserFromIT, onAssignmentTargetChange]);
 
 	const handleAssignClick = () => {
 		setShowAssignmentForm(true);

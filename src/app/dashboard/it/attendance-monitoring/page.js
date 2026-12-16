@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import useLatestCallback from "@/hooks/useLatestCallback";
 import {
 	Users,
 	Calendar,
@@ -99,11 +100,15 @@ export default function AttendanceMonitoringPage() {
 		}
 	};
 
-	useEffect(() => {
+	// Hanya dipicu filter ini; fetchAttendanceData membaca currentPage terbaru (load more)
+	const onFilterChange = useLatestCallback(() => {
 		setCurrentPage(1); // Reset to first page when filters change
 		fetchAttendanceData(true);
-	// eslint-disable-next-line react-hooks/exhaustive-deps -- hanya dipicu filter ini; fetchAttendanceData berubah saat currentPage berubah (load more) dan akan mereset halaman ke 1
-	}, [selectedDate, selectedDepartment, selectedStatus, debouncedSearchTerm]);
+	});
+
+	useEffect(() => {
+		onFilterChange();
+	}, [selectedDate, selectedDepartment, selectedStatus, debouncedSearchTerm, onFilterChange]);
 
 	const handleLoadMore = () => {
 		if (!isLoadingMore && hasMore) {

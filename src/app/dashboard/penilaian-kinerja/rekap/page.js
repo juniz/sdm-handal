@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import useLatestCallback from "@/hooks/useLatestCallback";
 import moment from "moment";
 import * as XLSX from "xlsx";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -191,10 +192,14 @@ export default function AdminRekapBulananPage() {
 		}
 	};
 
-	useEffect(() => {
+	// Hanya dipicu bulan/tahun/departemen/halaman/limit/pencarian/status; loadRekap dibuat ulang tiap render
+	const onRekapQueryChange = useLatestCallback(() => {
 		loadRekap();
-	// eslint-disable-next-line react-hooks/exhaustive-deps -- hanya dipicu bulan/tahun/departemen/halaman/limit/pencarian/status; loadRekap dibuat ulang tiap render
-	}, [currentMonth, currentYear, selectedDept, page, limit, debouncedSearchName, selectedStatusFilter]);
+	});
+
+	useEffect(() => {
+		onRekapQueryChange();
+	}, [currentMonth, currentYear, selectedDept, page, limit, debouncedSearchName, selectedStatusFilter, onRekapQueryChange]);
 
 	const handleLockAction = (id, actionType) => {
 		triggerConfirm({

@@ -144,11 +144,15 @@ export default function LoginPage() {
 		onMount();
 	}, [onMount]);
 
-	useEffect(() => {
+	// Widget Turnstile dirender ulang hanya saat mounted/siteKey berubah; renderTurnstile dibuat ulang tiap render
+	const onTurnstileReady = useLatestCallback(() => {
 		if (!mounted) return;
 		renderTurnstile(siteKey);
-	// eslint-disable-next-line react-hooks/exhaustive-deps -- widget Turnstile dirender ulang hanya saat mounted/siteKey berubah; renderTurnstile dibuat ulang tiap render
-	}, [mounted, siteKey]);
+	});
+
+	useEffect(() => {
+		onTurnstileReady();
+	}, [mounted, siteKey, onTurnstileReady]);
 
 	useEffect(() => {
 		return () => {
