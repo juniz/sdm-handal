@@ -285,6 +285,7 @@ function SlipGajiHTML({ gajiData, pegawaiData }) {
 			{/* Header dengan Logo */}
 			<div className="flex items-center mb-5 pb-4 border-b-2 border-black">
 				<div className="w-20 flex-shrink-0">
+					{/* eslint-disable-next-line @next/next/no-img-element -- logo untuk halaman cetak slip */}
 					<img 
 						src="/logo.png" 
 						alt="Logo RSB Nganjuk" 
@@ -392,6 +393,7 @@ function SlipGajiHTML({ gajiData, pegawaiData }) {
 					<div className="mt-5">Yang Menerima</div>
 					<div className="mt-2 flex flex-col items-center justify-end min-h-[80px] w-full">
 						{gajiData.tanda_tangan ? (
+							// eslint-disable-next-line @next/next/no-img-element -- tanda tangan base64 untuk halaman cetak slip
 							<img 
 								src={gajiData.tanda_tangan} 
 								alt="Tanda Tangan" 

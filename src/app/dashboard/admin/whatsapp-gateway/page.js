@@ -297,6 +297,7 @@ export default function WhatsAppGatewayPage() {
         {gatewayData.state === "SCAN_QR" && gatewayData.qrCodeDataUrl && (
           <div className="flex flex-col md:flex-row items-center justify-center gap-8 py-4">
             <div className="p-4 bg-white border-2 border-dashed border-emerald-500 rounded-2xl shadow-sm relative">
+              {/* eslint-disable-next-line @next/next/no-img-element -- QR code berupa data URL dinamis, tidak bisa dioptimasi next/image */}
               <img
                 src={gatewayData.qrCodeDataUrl}
                 alt="Kode QR WhatsApp Gateway untuk ditautkan"

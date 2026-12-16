@@ -86,6 +86,7 @@ export default function DevelopmentListPrintView({
 			<div className="border-b-4 border-double border-black pb-2.5 mb-3 print-border-double">
 				<div className="flex items-center justify-between gap-4">
 					<div className="flex items-center gap-3.5">
+						{/* eslint-disable-next-line @next/next/no-img-element -- logo kop untuk tampilan cetak */}
 						<img
 							src="/logo-kop.png"
 							alt="Logo Instansi"

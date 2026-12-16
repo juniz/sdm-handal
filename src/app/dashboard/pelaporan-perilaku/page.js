@@ -1287,6 +1287,7 @@ export default function PelaporanPerilakuPage() {
                               <div className="flex items-center gap-2.5 min-w-0 flex-1">
                                 {isImg ? (
                                   <div className="relative group/thumb shrink-0">
+                                    {/* eslint-disable-next-line @next/next/no-img-element -- lampiran bukti dari URL dinamis */}
                                     <img
                                       src={att.url}
                                       alt={att.name}
@@ -2069,6 +2070,7 @@ export default function PelaporanPerilakuPage() {
                                 className="relative group cursor-pointer shrink-0"
                                 onClick={() => openImageLightbox(att, allAtts)}
                               >
+                                {/* eslint-disable-next-line @next/next/no-img-element -- lampiran bukti dari URL dinamis */}
                                 <img
                                   src={att.url}
                                   alt={att.name}
@@ -2299,6 +2301,7 @@ export default function PelaporanPerilakuPage() {
 
           <div className="relative flex items-center justify-center p-2 min-h-[300px] max-h-[70vh] overflow-hidden bg-slate-900/5 rounded-xl group">
             {previewImage && (
+              // eslint-disable-next-line @next/next/no-img-element -- pratinjau lampiran dari URL dinamis
               <img
                 src={previewImage.url}
                 alt={previewImage.name}

@@ -667,6 +667,7 @@ export default function AttendanceMonitoringPage() {
 							</button>
 						</div>
 						<div className="p-4">
+							{/* eslint-disable-next-line @next/next/no-img-element -- foto presensi dari URL dinamis (blob/eksternal) */}
 							<img
 								src={selectedPhoto.url}
 								alt={`Foto presensi ${selectedPhoto.name}`}

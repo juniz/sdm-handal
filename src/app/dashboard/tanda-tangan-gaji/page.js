@@ -676,6 +676,7 @@ function GajiSectionContent({
                         Spesimen Tanda Tangan:
                       </div>
                       <div className="bg-white rounded-lg border border-slate-200 p-2 flex justify-center items-center h-20 sm:h-24 overflow-hidden shadow-2xs">
+                        {/* eslint-disable-next-line @next/next/no-img-element -- tanda tangan base64 */}
                         <img
                           src={item.tandaTangan}
                           alt="Spesimen tanda tangan digital pegawai"
