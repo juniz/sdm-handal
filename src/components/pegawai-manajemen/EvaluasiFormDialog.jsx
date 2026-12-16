@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
+import useLatestCallback from "@/hooks/useLatestCallback";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -89,7 +90,8 @@ export default function EvaluasiFormDialog({
 		}
 	}, []);
 
-	useEffect(() => {
+	// Hanya saat dialog dibuka; fetchEvaluasiList/fetchPegawaiList tidak boleh memicu ulang
+	const onDialogOpen = useLatestCallback(() => {
 		if (open) {
 			fetchEvaluasiList();
 			fetchPegawaiList();
@@ -98,8 +100,11 @@ export default function EvaluasiFormDialog({
 			setMonth((new Date().getMonth() + 1).toString());
 			setLoading(false);
 		}
-		// eslint-disable-next-line react-hooks/exhaustive-deps -- hanya saat dialog dibuka; fetchPegawaiList dibuat ulang tiap render
-	}, [open]);
+	});
+
+	useEffect(() => {
+		onDialogOpen();
+	}, [open, onDialogOpen]);
 
 	// History state
 	const [historyData, setHistoryData] = useState([]);
@@ -160,7 +165,8 @@ export default function EvaluasiFormDialog({
 		[pegawai?.id, formData.id, historyPage, hasMoreHistory, historyLoading],
 	);
 
-	useEffect(() => {
+	// Dipicu hanya oleh open/pegawai id/formData.id; fetchHistory berubah saat state history berubah
+	const onHistoryTargetChange = useLatestCallback(() => {
 		if (open) {
 			if (pegawai?.id) {
 				// Initial fetch or reset when modal opens
@@ -176,16 +182,23 @@ export default function EvaluasiFormDialog({
 				fetchHistory(true);
 			}
 		}
-		// eslint-disable-next-line react-hooks/exhaustive-deps -- dipicu hanya oleh open/pegawai id/formData.id; fetchHistory dibuat ulang tiap render dan akan memicu fetch ulang
-	}, [open, pegawai?.id, formData.id]); // Trigger on open, pegawai change, or selected pegawai change
+	});
 
-	// Trigger fetch when historyPage changes (for pagination/infinite scroll)
 	useEffect(() => {
+		onHistoryTargetChange();
+	}, [open, pegawai?.id, formData.id, onHistoryTargetChange]); // Trigger on open, pegawai change, or selected pegawai change
+
+	// Hanya fetch halaman berikutnya saat historyPage berubah; fetchHistory/open tidak boleh memicu ulang
+	const onHistoryPageChange = useLatestCallback(() => {
 		if (open && historyPage > 1) {
 			fetchHistory(false);
 		}
-		// eslint-disable-next-line react-hooks/exhaustive-deps -- hanya fetch halaman berikutnya saat historyPage berubah; fetchHistory/open tidak boleh memicu ulang
-	}, [historyPage]);
+	});
+
+	// Trigger fetch when historyPage changes (for pagination/infinite scroll)
+	useEffect(() => {
+		onHistoryPageChange();
+	}, [historyPage, onHistoryPageChange]);
 
 	// Intersection Observer for lazy loading
 	useEffect(() => {

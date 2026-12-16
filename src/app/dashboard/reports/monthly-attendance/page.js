@@ -118,13 +118,17 @@ export default function MonthlyAttendanceReport() {
 		onMount();
 	}, [onMount]);
 
-	// Refetch when applied filters or pagination changes
-	useEffect(() => {
+	// Guard !loading sengaja tidak jadi pemicu; memasukkannya membuat fetch berulang tiap loading selesai
+	const onQueryChange = useLatestCallback(() => {
 		if (!loading) {
 			fetchData();
 		}
-	// eslint-disable-next-line react-hooks/exhaustive-deps -- guard !loading sengaja tidak jadi pemicu; memasukkannya membuat fetch berulang tiap loading selesai
-	}, [appliedFilters, pagination, worstPagination, fetchData]);
+	});
+
+	// Refetch when applied filters or pagination changes
+	useEffect(() => {
+		onQueryChange();
+	}, [appliedFilters, pagination, worstPagination, fetchData, onQueryChange]);
 
 	// Filter departments based on search
 	useEffect(() => {

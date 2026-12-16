@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import useLatestCallback from "./useLatestCallback";
 
 export function useGaji() {
 	const [gajiList, setGajiList] = useState([]);
@@ -183,11 +184,15 @@ export function useGaji() {
 		});
 	};
 
+	// Sengaja hanya dipicu field filter primitif, bukan objek filters/fetchGaji
+	const onFiltersChange = useLatestCallback(() => {
+		fetchGaji();
+	});
+
 	// Fetch on mount and when filters change
 	useEffect(() => {
-		fetchGaji();
-		// eslint-disable-next-line react-hooks/exhaustive-deps -- sengaja hanya dipicu field filter primitif, bukan objek filters/fetchGaji, agar tidak fetch ulang saat objek filters dibuat ulang dengan nilai sama
-	}, [filters.periode_tahun, filters.periode_bulan, filters.search]);
+		onFiltersChange();
+	}, [filters.periode_tahun, filters.periode_bulan, filters.search, onFiltersChange]);
 
 	return {
 		gajiList,

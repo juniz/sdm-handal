@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import useLatestCallback from "@/hooks/useLatestCallback";
 import { useRouter } from "next/navigation";
 import {
 	Plus,
@@ -190,16 +191,21 @@ export default function DevelopmentRequestsPage() {
 		}
 	};
 
-	useEffect(() => {
+	// Hanya dipicu filter ini; fetchData membaca currentPage terbaru (load more)
+	const onFilterChange = useLatestCallback(() => {
 		setCurrentPage(1);
 		fetchData(true);
-	// eslint-disable-next-line react-hooks/exhaustive-deps -- hanya dipicu filter ini; fetchData berubah saat currentPage berubah (load more) dan akan mereset halaman ke 1
+	});
+
+	useEffect(() => {
+		onFilterChange();
 	}, [
 		selectedStatus,
 		selectedPriority,
 		selectedModuleType,
 		selectedDepartment,
 		debouncedSearchTerm,
+		onFilterChange,
 	]);
 
 	const handleLoadMore = () => {

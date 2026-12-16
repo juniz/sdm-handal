@@ -525,14 +525,18 @@ export default function PelaporanPerilakuPage() {
     }
   };
 
-  useEffect(() => {
+  // Hanya fetch saat activeTab/isAdmin berubah; loadMyReports/loadAdminReports dibuat ulang tiap render
+  const onTabOrRoleChange = useLatestCallback(() => {
     if (activeTab === "history") {
       loadMyReports();
     } else if (activeTab === "admin" && isAdmin) {
       loadAdminReports();
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- hanya fetch saat tab/isAdmin berubah; loadMyReports/loadAdminReports dibuat ulang tiap render
-  }, [activeTab, isAdmin]);
+  });
+
+  useEffect(() => {
+    onTabOrRoleChange();
+  }, [activeTab, isAdmin, onTabOrRoleChange]);
 
   // 6. Form Validation & Submission
   const handleValidateBeforeSubmit = (e) => {
