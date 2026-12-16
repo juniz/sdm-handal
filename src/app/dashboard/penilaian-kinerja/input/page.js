@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, Suspense } from "react";
+import { useState, useEffect, useRef, useCallback, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import moment from "moment";
 import { 
@@ -116,35 +116,7 @@ function DailyInputContent() {
 	// eslint-disable-next-line react-hooks/exhaustive-deps -- tanggal kerja hanya di-resolve sekali saat mount; searchParams berubah saat URL berubah dan tidak boleh mereset tanggal
 	}, []);
 
-	useEffect(() => {
-		if (!selectedDate) return; // wait until date is resolved
-		loadDailyData();
-	// eslint-disable-next-line react-hooks/exhaustive-deps -- hanya load saat selectedDate berubah; loadDailyData dideklarasikan setelah effect
-	}, [selectedDate]);
-
-	useEffect(() => {
-		const loadWeights = async () => {
-			try {
-				const res = await fetch("/api/penilaian/parameter");
-				if (res.ok) {
-					const data = await res.json();
-					if (data?.success && Array.isArray(data.data)) {
-						const tinggi = data.data.find(p => p.kode === "KGT_BOBOT_TINGGI")?.nilai_skor;
-						const sedang = data.data.find(p => p.kode === "KGT_BOBOT_SEDANG")?.nilai_skor;
-						const rendah = data.data.find(p => p.kode === "KGT_BOBOT_RENDAH")?.nilai_skor;
-						if (tinggi !== undefined) setWTinggi(Number(tinggi));
-						if (sedang !== undefined) setWSedang(Number(sedang));
-						if (rendah !== undefined) setWRendah(Number(rendah));
-					}
-				}
-			} catch (e) {
-				console.error("Gagal memuat bobot prioritas parameter:", e);
-			}
-		};
-		loadWeights();
-	}, []);
-
-	const loadDailyData = async () => {
+	const loadDailyData = useCallback(async () => {
 		setLoading(true);
 		setErrorMsg("");
 		setSuccessMsg("");
@@ -309,7 +281,34 @@ function DailyInputContent() {
 		} finally {
 			setLoading(false);
 		}
-	};
+	}, [selectedDate]);
+
+	useEffect(() => {
+		if (!selectedDate) return; // wait until date is resolved
+		loadDailyData();
+	}, [selectedDate, loadDailyData]);
+
+	useEffect(() => {
+		const loadWeights = async () => {
+			try {
+				const res = await fetch("/api/penilaian/parameter");
+				if (res.ok) {
+					const data = await res.json();
+					if (data?.success && Array.isArray(data.data)) {
+						const tinggi = data.data.find(p => p.kode === "KGT_BOBOT_TINGGI")?.nilai_skor;
+						const sedang = data.data.find(p => p.kode === "KGT_BOBOT_SEDANG")?.nilai_skor;
+						const rendah = data.data.find(p => p.kode === "KGT_BOBOT_RENDAH")?.nilai_skor;
+						if (tinggi !== undefined) setWTinggi(Number(tinggi));
+						if (sedang !== undefined) setWSedang(Number(sedang));
+						if (rendah !== undefined) setWRendah(Number(rendah));
+					}
+				}
+			} catch (e) {
+				console.error("Gagal memuat bobot prioritas parameter:", e);
+			}
+		};
+		loadWeights();
+	}, []);
 
 	const startDraft = async () => {
 		setSaving(true);

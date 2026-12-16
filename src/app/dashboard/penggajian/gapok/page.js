@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { 
     Table, 
     TableBody, 
@@ -170,13 +170,7 @@ export default function GajiPokokPage() {
         return () => clearTimeout(timer);
     }, [search]);
 
-    // Fetch on filter / debounced search / pagination changes
-    useEffect(() => {
-        fetchData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [debouncedSearch, selectedDepartment, showUnsetOnly, page, pageSize]);
-
-    const fetchData = async () => {
+    const fetchData = useCallback(async () => {
         setLoading(true);
         try {
             const result = await fetchGapokList({
@@ -200,7 +194,12 @@ export default function GajiPokokPage() {
         } finally {
             setLoading(false);
         }
-    };
+    }, [debouncedSearch, selectedDepartment, showUnsetOnly, page, pageSize]);
+
+    // Fetch on filter / debounced search / pagination changes
+    useEffect(() => {
+        fetchData();
+    }, [fetchData]);
 
     const handleEditClick = (employee) => {
         form.reset({

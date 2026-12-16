@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
 	ArrowLeft,
@@ -61,35 +61,7 @@ export default function DevelopmentRequestDetail() {
 		setTimeout(() => setToast({ show: false, message: "", type: "success" }), 3500);
 	};
 
-	useEffect(() => {
-		fetchRequestDetail();
-		fetchUser();
-	// eslint-disable-next-line react-hooks/exhaustive-deps -- hanya fetch saat params.id berubah; fetchRequestDetail dideklarasikan setelah effect dan dibuat ulang tiap render
-	}, [params.id]);
-
-	const fetchUser = async () => {
-		try {
-			// Get authentication token
-			const token = getClientToken();
-
-			const headers = {};
-			if (token) {
-				headers["Authorization"] = `Bearer ${token}`;
-			}
-
-			const response = await fetch("/api/auth/user", {
-				headers,
-			});
-			if (response.ok) {
-				const userData = await response.json();
-				setUser(userData.user); // API mengembalikan { user: {...} }
-			}
-		} catch (err) {
-			console.error("Error fetching user:", err);
-		}
-	};
-
-	const fetchRequestDetail = async () => {
+	const fetchRequestDetail = useCallback(async () => {
 		setIsLoading(true);
 		try {
 			// Get authentication token
@@ -119,6 +91,33 @@ export default function DevelopmentRequestDetail() {
 			setError(err.message);
 		} finally {
 			setIsLoading(false);
+		}
+	}, [params.id]);
+
+	useEffect(() => {
+		fetchRequestDetail();
+		fetchUser();
+	}, [params.id, fetchRequestDetail]);
+
+	const fetchUser = async () => {
+		try {
+			// Get authentication token
+			const token = getClientToken();
+
+			const headers = {};
+			if (token) {
+				headers["Authorization"] = `Bearer ${token}`;
+			}
+
+			const response = await fetch("/api/auth/user", {
+				headers,
+			});
+			if (response.ok) {
+				const userData = await response.json();
+				setUser(userData.user); // API mengembalikan { user: {...} }
+			}
+		} catch (err) {
+			console.error("Error fetching user:", err);
 		}
 	};
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { motion } from "framer-motion";
 import { X, Sparkles, Eraser, Calendar, User, Building, FileText } from "lucide-react";
 import SignaturePad from "react-signature-canvas";
@@ -21,6 +21,11 @@ const RapatModal = ({
 	const [showSuggestions, setShowSuggestions] = useState(false);
 	const modalRef = useRef(null);
 
+	const handleClose = useCallback(() => {
+		onReset();
+		setShowModal(false);
+	}, [onReset, setShowModal]);
+
 	// Keyboard accessibility: escape to close
 	useEffect(() => {
 		if (showModal) {
@@ -32,8 +37,7 @@ const RapatModal = ({
 			window.addEventListener("keydown", handleKeyDown);
 			return () => window.removeEventListener("keydown", handleKeyDown);
 		}
-	// eslint-disable-next-line react-hooks/exhaustive-deps -- listener Escape dipasang ulang saat showModal/isSubmitting berubah; handleClose dideklarasikan setelah effect
-	}, [showModal, isSubmitting]);
+	}, [showModal, isSubmitting, handleClose]);
 
 	const handleModalSubmit = async (e) => {
 		e.preventDefault();
@@ -54,11 +58,6 @@ const RapatModal = ({
 		} finally {
 			setIsSubmitting(false);
 		}
-	};
-
-	const handleClose = () => {
-		onReset();
-		setShowModal(false);
 	};
 
 	if (!showModal) return null;

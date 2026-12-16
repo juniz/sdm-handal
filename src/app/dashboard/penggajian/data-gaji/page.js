@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import {
     flexRender,
     getCoreRowModel,
@@ -202,7 +202,7 @@ export default function DataGajiPage() {
     ], []);
 
     // Fetch Data
-    const fetchData = async () => {
+    const fetchData = useCallback(async () => {
         setLoading(true);
         setFetchError(null);
         try {
@@ -233,7 +233,7 @@ export default function DataGajiPage() {
         } finally {
             setLoading(false);
         }
-    };
+    }, [pagination.pageIndex, pagination.pageSize, search, month, year, jenis, departemen]);
 
     // Fetch Departments List
     const fetchDepartments = async () => {
@@ -258,8 +258,7 @@ export default function DataGajiPage() {
             fetchData();
         }, 500);
         return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [pagination.pageIndex, pagination.pageSize, search, month, year, jenis, departemen]);
+    }, [fetchData]);
 
     const table = useReactTable({
         data,

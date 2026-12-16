@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
 	MessageSquare,
 	User,
@@ -62,14 +62,7 @@ const TicketNotes = ({ ticketId }) => {
 	const [error, setError] = useState(null);
 	const [accessLevel, setAccessLevel] = useState("no_access");
 
-	useEffect(() => {
-		if (ticketId) {
-			fetchNotes();
-		}
-		// eslint-disable-next-line react-hooks/exhaustive-deps -- fetchNotes dideklarasikan setelah effect ini dan dibuat ulang tiap render; hanya fetch saat ticketId berubah
-	}, [ticketId]);
-
-	const fetchNotes = async () => {
+	const fetchNotes = useCallback(async () => {
 		setLoading(true);
 		setError(null);
 
@@ -90,7 +83,13 @@ const TicketNotes = ({ ticketId }) => {
 		} finally {
 			setLoading(false);
 		}
-	};
+	}, [ticketId]);
+
+	useEffect(() => {
+		if (ticketId) {
+			fetchNotes();
+		}
+	}, [ticketId, fetchNotes]);
 
 	if (loading) {
 		return (
