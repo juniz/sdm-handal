@@ -66,6 +66,7 @@ const TicketNotes = ({ ticketId }) => {
 		if (ticketId) {
 			fetchNotes();
 		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- fetchNotes dideklarasikan setelah effect ini dan dibuat ulang tiap render; hanya fetch saat ticketId berubah
 	}, [ticketId]);
 
 	const fetchNotes = async () => {

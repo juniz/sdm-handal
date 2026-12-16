@@ -132,6 +132,7 @@ export default function PencapaianFormDialog({
 			setHasMoreHistory(true);
 			fetchHistory(true);
 		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- dipicu hanya oleh open/pegawai id/formData.id; fetchHistory dibuat ulang tiap render dan akan memicu fetch ulang
 	}, [open, pegawai?.id]);
 
 	// Trigger fetch when historyPage changes (for pagination/infinite scroll)
@@ -139,6 +140,7 @@ export default function PencapaianFormDialog({
 		if (open && historyPage > 1) {
 			fetchHistory(false);
 		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- hanya fetch halaman berikutnya saat historyPage berubah; fetchHistory/open tidak boleh memicu ulang
 	}, [historyPage]);
 
 	// Intersection Observer for lazy loading
@@ -152,13 +154,14 @@ export default function PencapaianFormDialog({
 			{ threshold: 1.0 },
 		);
 
-		if (observerTarget.current) {
-			observer.observe(observerTarget.current);
+		const target = observerTarget.current;
+		if (target) {
+			observer.observe(target);
 		}
 
 		return () => {
-			if (observerTarget.current) {
-				observer.unobserve(observerTarget.current);
+			if (target) {
+				observer.unobserve(target);
 			}
 		};
 	}, [hasMoreHistory, historyLoading]);

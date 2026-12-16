@@ -70,6 +70,7 @@ const SecureLocationMap = ({ onLocationVerified, onSecurityStatusChange }) => {
 				hasStartedRef.current = false;
 			}
 		};
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- mulai/berhenti watching lokasi hanya sekali saat mount/unmount; startWatching/stopWatching tidak stabil
 	}, []); // Empty dependency array - only run once
 
 	const getSecurityIcon = () => {

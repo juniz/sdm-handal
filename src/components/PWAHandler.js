@@ -155,6 +155,7 @@ export default function PWAHandler() {
 				clearTimeout(visibilityTimeout.current);
 			}
 		};
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- pendaftaran listener service worker dan keepalive hanya sekali saat mount; fungsinya tidak boleh memicu pendaftaran ulang
 	}, []);
 
 	// Fungsi untuk backup auth state

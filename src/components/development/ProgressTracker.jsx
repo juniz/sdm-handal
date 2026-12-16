@@ -40,6 +40,7 @@ export default function ProgressTracker({
 		if (request?.request_id) {
 			fetchProgress();
 		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- hanya fetch saat request_id berubah; fetchProgress dibuat ulang tiap render
 	}, [request?.request_id]);
 
 	const fetchProgress = async () => {

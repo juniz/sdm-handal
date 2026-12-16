@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import dynamic from "next/dynamic";
 import {
 	Activity,
@@ -37,7 +37,7 @@ export default function IgdDashboard() {
 	);
 	const [selectedShift, setSelectedShift] = useState(""); // "", "Pagi", "Siang", "Malam"
 
-	const fetchData = async () => {
+	const fetchData = useCallback(async () => {
 		setLoading(true);
 		try {
 			const params = new URLSearchParams();
@@ -56,13 +56,13 @@ export default function IgdDashboard() {
 		} finally {
 			setLoading(false);
 		}
-	};
+	}, [selectedDate, selectedShift]);
 
 	useEffect(() => {
 		fetchData();
 		const interval = setInterval(fetchData, 60000); // Auto refresh every 1 minute
 		return () => clearInterval(interval);
-	}, [selectedDate, selectedShift]);
+	}, [fetchData]);
 
 	// Chart Options
 	const hourlyOptions = {

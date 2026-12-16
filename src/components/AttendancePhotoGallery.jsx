@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import OptimizedPhotoDisplay from "./OptimizedPhotoDisplay";
 import { useImagePrefetch } from "@/hooks/useImageOptimization";
 import {
@@ -24,26 +24,29 @@ const AttendancePhotoGallery = ({ photos = [], currentIndex = 0, onClose }) => {
 
 	useImagePrefetch(adjacentPhotos);
 
-	const goToPrevious = () => {
+	const goToPrevious = useCallback(() => {
 		setActiveIndex((prev) => (prev > 0 ? prev - 1 : photos.length - 1));
-	};
+	}, [photos.length]);
 
-	const goToNext = () => {
+	const goToNext = useCallback(() => {
 		setActiveIndex((prev) => (prev < photos.length - 1 ? prev + 1 : 0));
-	};
+	}, [photos.length]);
 
-	const handleKeyDown = (e) => {
-		if (e.key === "ArrowLeft") goToPrevious();
-		if (e.key === "ArrowRight") goToNext();
-		if (e.key === "Escape") setIsModalOpen(false);
-	};
+	const handleKeyDown = useCallback(
+		(e) => {
+			if (e.key === "ArrowLeft") goToPrevious();
+			if (e.key === "ArrowRight") goToNext();
+			if (e.key === "Escape") setIsModalOpen(false);
+		},
+		[goToPrevious, goToNext]
+	);
 
 	useEffect(() => {
 		if (isModalOpen) {
 			document.addEventListener("keydown", handleKeyDown);
 			return () => document.removeEventListener("keydown", handleKeyDown);
 		}
-	}, [isModalOpen]);
+	}, [isModalOpen, handleKeyDown]);
 
 	const currentPhoto = photos[activeIndex];
 

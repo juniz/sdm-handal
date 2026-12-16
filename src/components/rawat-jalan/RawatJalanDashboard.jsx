@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import dynamic from "next/dynamic";
 import {
 	Card,
@@ -47,7 +47,7 @@ export default function RawatJalanDashboard() {
 	const [tempSelectedPoli, setTempSelectedPoli] = useState([]);
 	const filterRef = useRef(null);
 
-	const fetchData = async (polis = []) => {
+	const fetchData = useCallback(async (polis = []) => {
 		setLoading(true);
 		setError(null);
 		try {
@@ -60,8 +60,8 @@ export default function RawatJalanDashboard() {
 			if (response.ok) {
 				const result = await response.json();
 				setData(result);
-				if (allPolis.length === 0 && result.all_poli) {
-					setAllPolis(result.all_poli);
+				if (result.all_poli) {
+					setAllPolis((prev) => (prev.length === 0 ? result.all_poli : prev));
 				}
 			} else {
 				throw new Error("Gagal mengambil data dari server");
@@ -72,11 +72,11 @@ export default function RawatJalanDashboard() {
 		} finally {
 			setLoading(false);
 		}
-	};
+	}, []);
 
 	useEffect(() => {
 		fetchData(selectedPoli);
-	}, [selectedPoli]);
+	}, [selectedPoli, fetchData]);
 
 	// Click outside to close filter
 	useEffect(() => {
