@@ -357,7 +357,7 @@ export default function KategoriPresentase({ onDataChange }) {
 							Konfirmasi Hapus
 						</DialogTitle>
 						<DialogDescription>
-							Apakah Anda yakin ingin menghapus kategori "{selectedKategori?.nama_kategori}"? 
+							Apakah Anda yakin ingin menghapus kategori &quot;{selectedKategori?.nama_kategori}&quot;? 
 							Semua unit dan alokasi pegawai di bawahnya juga akan terhapus.
 						</DialogDescription>
 					</DialogHeader>

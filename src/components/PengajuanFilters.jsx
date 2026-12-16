@@ -126,7 +126,7 @@ const PengajuanFilters = ({
 								<span className="font-medium">Filter aktif:</span>
 								{searchTerm && (
 									<span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-sky-50 text-sky-700 border border-sky-200 rounded-full font-medium">
-										"{searchTerm}"
+										&quot;{searchTerm}&quot;
 									</span>
 								)}
 								{statusFilter !== "all" && (

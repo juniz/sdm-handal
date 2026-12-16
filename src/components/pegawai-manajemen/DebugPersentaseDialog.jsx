@@ -78,7 +78,7 @@ export default function DebugPersentaseDialog({ open, onOpenChange, pegawai }) {
 							</h3>
 							<div className="grid grid-cols-2 gap-4 pl-4">
 								<div>
-									<div className="text-slate-500 mb-1">// Komponen Jabatan</div>
+									<div className="text-slate-500 mb-1">{"// Komponen Jabatan"}</div>
 									<div><span className="text-blue-300">jnj_indek</span> = {jnj}</div>
 									<div><span className="text-blue-300">kel_indek</span> = {kel}</div>
 									<div><span className="text-blue-300">res_indek</span> = {res}</div>
@@ -88,7 +88,7 @@ export default function DebugPersentaseDialog({ open, onOpenChange, pegawai }) {
 									</div>
 								</div>
 								<div>
-									<div className="text-slate-500 mb-1">// Komponen Personal</div>
+									<div className="text-slate-500 mb-1">{"// Komponen Personal"}</div>
 									<div><span className="text-amber-300">pend_indek</span>  = {pend}</div>
 									<div><span className="text-amber-300">eval_indek</span>  = {eval_indek}</div>
 									<div><span className="text-amber-300">capai_indek</span> = {capai_indek}</div>
@@ -98,7 +98,7 @@ export default function DebugPersentaseDialog({ open, onOpenChange, pegawai }) {
 								</div>
 							</div>
 							<div className="pl-4 mt-3">
-								<div className="text-slate-500 mb-1">// Threshold & Bobot</div>
+								<div className="text-slate-500 mb-1">{"// Threshold & Bobot"}</div>
 								<div className="mb-2 text-xs text-slate-400">Diambil dari tabel <span className="text-slate-300">threshold_kelompok_jabatan</span> berdasarkan <span className="text-slate-300">kode_kelompok</span> pegawai</div>
 								<div><span className="text-purple-300">bobot_jabatan</span>  = {bobot_jabatan * 100}%</div>
 								<div><span className="text-purple-300">bobot_personal</span> = {bobot_personal * 100}%</div>

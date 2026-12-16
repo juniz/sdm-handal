@@ -826,8 +826,8 @@ export default function PegawaiPresentase({ onDataChange }) {
 							Konfirmasi Hapus
 						</DialogTitle>
 						<DialogDescription>
-							Apakah Anda yakin ingin menghapus alokasi untuk "
-							{selectedAlokasi?.nama_pegawai}"?
+							Apakah Anda yakin ingin menghapus alokasi untuk &quot;
+							{selectedAlokasi?.nama_pegawai}&quot;?
 						</DialogDescription>
 					</DialogHeader>
 					<DialogFooter>

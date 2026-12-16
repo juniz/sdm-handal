@@ -383,7 +383,7 @@ export default function PengajuanAsetIT() {
                                             <div className="space-y-2">
                                                 <h3 className="text-xl font-bold text-slate-900">Belum Ada Histori</h3>
                                                 <p className="text-slate-500 text-sm leading-relaxed px-4">
-                                                    Anda belum pernah membuat pengajuan inventaris sebelumnya. Klik tombol "Buat Request" untuk memesan hardware.
+                                                    Anda belum pernah membuat pengajuan inventaris sebelumnya. Klik tombol &quot;Buat Request&quot; untuk memesan hardware.
                                                 </p>
                                             </div>
                                             <Button variant="outline" className="rounded-xl border-slate-200 px-8" onClick={() => setIsAddOpen(true)}>

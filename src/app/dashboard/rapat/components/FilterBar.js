@@ -228,12 +228,12 @@ const FilterBar = ({
 						<span>Hasil penyaringan:</span>
 						{searchNamaRapat && (
 							<span className="bg-sky-50 text-sky-800 border border-sky-200 px-2 py-0.5 rounded font-medium">
-								Rapat: "{searchNamaRapat}"
+								Rapat: &quot;{searchNamaRapat}&quot;
 							</span>
 						)}
 						{searchNamaPeserta && (
 							<span className="bg-sky-50 text-sky-800 border border-sky-200 px-2 py-0.5 rounded font-medium">
-								Peserta: "{searchNamaPeserta}"
+								Peserta: &quot;{searchNamaPeserta}&quot;
 							</span>
 						)}
 						<span className="text-slate-500 font-semibold">

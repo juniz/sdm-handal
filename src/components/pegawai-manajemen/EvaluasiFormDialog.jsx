@@ -490,7 +490,7 @@ export default function EvaluasiFormDialog({
 												</div>
 												{item.keterangan && (
 													<p className="text-xs text-gray-600 italic">
-														"{item.keterangan}"
+														&quot;{item.keterangan}&quot;
 													</p>
 												)}
 											</div>

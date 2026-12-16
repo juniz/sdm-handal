@@ -27,6 +27,7 @@ import {
 	Target,
 	Settings,
 	Printer,
+	X,
 } from "lucide-react";
 import moment from "moment";
 import { getClientToken } from "@/lib/client-auth";
