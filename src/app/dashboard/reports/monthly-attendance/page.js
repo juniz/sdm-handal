@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import useLatestCallback from "@/hooks/useLatestCallback";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -108,11 +109,14 @@ export default function MonthlyAttendanceReport() {
 		]
 	);
 
+	const onMount = useLatestCallback(() => {
+		fetchData();
+	});
+
 	// Initial load
 	useEffect(() => {
-		fetchData();
-	// eslint-disable-next-line react-hooks/exhaustive-deps -- fetch awal hanya sekali saat mount; perubahan filter/pagination ditangani effect di bawah
-	}, []);
+		onMount();
+	}, [onMount]);
 
 	// Refetch when applied filters or pagination changes
 	useEffect(() => {

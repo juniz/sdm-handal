@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import useLatestCallback from "@/hooks/useLatestCallback";
 import { motion, AnimatePresence } from "framer-motion";
 import { Search, Calendar, X, Copy, Loader2 } from "lucide-react";
 import moment from "moment-timezone";
@@ -144,7 +145,7 @@ const DuplicateRapatModal = ({
 		if (showModal) {
 			handleResetSearch();
 		}
-	}, [showModal]);
+	}, [showModal, onKeyDown]);
 
 	// Set default nama rapat saat rapat dipilih
 	useEffect(() => {
@@ -153,19 +154,19 @@ const DuplicateRapatModal = ({
 		}
 	}, [selectedRapat]);
 
+	const onKeyDown = useLatestCallback((e) => {
+		if (e.key === "Escape" && !loading && !isDuplicating) {
+			handleClose();
+		}
+	});
+
 	// Keyboard accessibility: escape to close
 	useEffect(() => {
 		if (showModal) {
-			const handleKeyDown = (e) => {
-				if (e.key === "Escape" && !loading && !isDuplicating) {
-					handleClose();
-				}
-			};
-			window.addEventListener("keydown", handleKeyDown);
-			return () => window.removeEventListener("keydown", handleKeyDown);
+			window.addEventListener("keydown", onKeyDown);
+			return () => window.removeEventListener("keydown", onKeyDown);
 		}
-	// eslint-disable-next-line react-hooks/exhaustive-deps -- listener Escape dipasang ulang saat showModal/loading/isDuplicating berubah; handleClose dibuat ulang tiap render
-	}, [showModal, loading, isDuplicating]);
+	}, [showModal, onKeyDown]);
 
 	if (!showModal) return null;
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback, Fragment } from "react";
+import useLatestCallback from "@/hooks/useLatestCallback";
 import { 
   Activity, 
   Clock, 
@@ -419,6 +420,10 @@ export default function MonitoringPage() {
     fetchData();
   }, [fetchData]);
 
+  const onRealtimeLog = useLatestCallback((payload) => {
+    handleRealtimeLog(payload);
+  });
+
   // SSE manager with exponential backoff reconnect and 500ms queue batching
   useEffect(() => {
     if (isPaused) return;
@@ -438,7 +443,7 @@ export default function MonitoringPage() {
       });
 
       batch.forEach((payload) => {
-        handleRealtimeLog(payload);
+        onRealtimeLog(payload);
       });
     }, 500);
 
@@ -487,8 +492,7 @@ export default function MonitoringPage() {
       if (es) { es.close(); }
       setIsConnected(false);
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- koneksi realtime (SSE) dibuat sekali per status pause; handleRealtimeLog dibuat ulang tiap render dan akan menyambung ulang SSE
-  }, [isPaused]);
+  }, [isPaused, onRealtimeLog]);
 
   // --- SVG CHARTS ---
 

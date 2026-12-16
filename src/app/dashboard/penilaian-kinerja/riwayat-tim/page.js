@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
+import useLatestCallback from "@/hooks/useLatestCallback";
 import moment from "moment";
 import "moment/locale/id";
 import { 
@@ -230,33 +231,32 @@ export default function RiwayatPenilaianTimPage() {
 			setSelectedEmpIndex(prev => prev + 1);
 		}
 	};
+	const onKeyDown = useLatestCallback((e) => {
+		// Don't trigger if typing in an input/textarea
+		if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) {
+			return;
+		}
+
+		if (e.key === "Escape") {
+			if (activeDayDetail) {
+				setActiveDayDetail(null);
+			} else {
+				setPanelOpen(false);
+			}
+		} else if (e.key === "ArrowLeft" || e.key === "j" || e.key === "J") {
+			handlePrevEmployee();
+		} else if (e.key === "ArrowRight" || e.key === "k" || e.key === "K") {
+			handleNextEmployee();
+		}
+	});
+
 	// Keyboard navigation when drawer is open
 	useEffect(() => {
 		if (!panelOpen) return;
 
-		const handleKeyDown = (e) => {
-			// Don't trigger if typing in an input/textarea
-			if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) {
-				return;
-			}
-
-			if (e.key === "Escape") {
-				if (activeDayDetail) {
-					setActiveDayDetail(null);
-				} else {
-					setPanelOpen(false);
-				}
-			} else if (e.key === "ArrowLeft" || e.key === "j" || e.key === "J") {
-				handlePrevEmployee();
-			} else if (e.key === "ArrowRight" || e.key === "k" || e.key === "K") {
-				handleNextEmployee();
-			}
-		};
-
-		window.addEventListener("keydown", handleKeyDown);
-		return () => window.removeEventListener("keydown", handleKeyDown);
-	// eslint-disable-next-line react-hooks/exhaustive-deps -- listener keyboard dipasang ulang saat state yang dipakai handler berubah (sudah di dependency); handlers dibuat ulang tiap render
-	}, [panelOpen, activeDayDetail, selectedEmpIndex, teamList.length]);
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, [panelOpen, onKeyDown]);
 
 
 	// 4. Load Day Detail (Inline Drilldown inside Drawer)

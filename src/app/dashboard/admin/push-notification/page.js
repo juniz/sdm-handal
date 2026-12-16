@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
+import useLatestCallback from "@/hooks/useLatestCallback";
 import Link from "next/link";
 import {
 	Bell,
@@ -230,29 +231,20 @@ export default function AdminPushNotificationPage() {
 		setIsConfirmModalOpen(true);
 	};
 
+	const onKeyDown = useLatestCallback((e) => {
+		if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+			if (!isConfirmModalOpen && !isResetModalOpen && !isSending) {
+				e.preventDefault();
+				handleOpenConfirm();
+			}
+		}
+	});
+
 	// Alex Power User accelerator: Cmd+Enter or Ctrl+Enter to submit
 	useEffect(() => {
-		const handleKeyDown = (e) => {
-			if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-				if (!isConfirmModalOpen && !isResetModalOpen && !isSending) {
-					e.preventDefault();
-					handleOpenConfirm();
-				}
-			}
-		};
-		window.addEventListener("keydown", handleKeyDown);
-		return () => window.removeEventListener("keydown", handleKeyDown);
-	// eslint-disable-next-line react-hooks/exhaustive-deps -- listener keyboard dipasang ulang saat state yang dipakai handler berubah (sudah di dependency); handleOpenConfirm dibuat ulang tiap render
-	}, [
-		title,
-		message,
-		targetType,
-		selectedNik,
-		selectedDept,
-		isConfirmModalOpen,
-		isResetModalOpen,
-		isSending,
-	]);
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, [onKeyDown]);
 
 	const handleExecuteSend = async () => {
 		setIsSending(true);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import useLatestCallback from "@/hooks/useLatestCallback";
 import {
 	Table,
 	TableBody,
@@ -445,10 +446,13 @@ export default function DaftarIzin() {
 		}
 	};
 
-	useEffect(() => {
+	const onMount = useLatestCallback(() => {
 		fetchIzin();
-	// eslint-disable-next-line react-hooks/exhaustive-deps -- fetch awal hanya sekali saat mount; fetchIzin dibuat ulang tiap render
-	}, []);
+	});
+
+	useEffect(() => {
+		onMount();
+	}, [onMount]);
 
 	useEffect(() => {
 		// Reset halaman ke 1 ketika filter berubah

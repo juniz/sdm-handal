@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import useLatestCallback from "@/hooks/useLatestCallback";
 import {
   ShieldAlert,
   AlertTriangle,
@@ -241,21 +242,21 @@ export default function PelaporanPerilakuPage() {
     setPreviewImage(previewImageList[prevIdx]);
   };
 
+  const onKeyDown = useLatestCallback((e) => {
+    if (e.key === "ArrowRight") {
+      handleNextImage();
+    } else if (e.key === "ArrowLeft") {
+      handlePrevImage();
+    } else if (e.key === "Escape") {
+      setPreviewImage(null);
+    }
+  });
+
   useEffect(() => {
     if (!previewImage) return;
-    const handleKeyDown = (e) => {
-      if (e.key === "ArrowRight") {
-        handleNextImage();
-      } else if (e.key === "ArrowLeft") {
-        handlePrevImage();
-      } else if (e.key === "Escape") {
-        setPreviewImage(null);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- listener keyboard dipasang ulang saat previewImage/index/list berubah (state yang dipakai handler); handlers dibuat ulang tiap render
-  }, [previewImage, previewImageIndex, previewImageList]);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [previewImage, onKeyDown]);
 
   // 1. Load User Info & Pegawai Master List
   useEffect(() => {
