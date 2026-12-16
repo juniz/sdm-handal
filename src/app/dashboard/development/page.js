@@ -127,7 +127,7 @@ export default function DevelopmentRequestsPage() {
 		return () => clearTimeout(timer);
 	}, [searchTerm]);
 
-	const fetchData = async (reset = false) => {
+	const fetchData = async (reset = false, page = 1) => {
 		if (reset) {
 			setIsLoading(true);
 			setCurrentPage(1);
@@ -136,7 +136,7 @@ export default function DevelopmentRequestsPage() {
 		}
 
 		try {
-			const offset = reset ? 0 : (currentPage - 1) * 20;
+			const offset = reset ? 0 : (page - 1) * 20;
 			const params = new URLSearchParams({
 				limit: "20",
 				offset: offset.toString(),
@@ -191,7 +191,7 @@ export default function DevelopmentRequestsPage() {
 		}
 	};
 
-	// Hanya dipicu filter ini; fetchData membaca currentPage terbaru (load more)
+	// Hanya dipicu filter ini; fetchData dibuat ulang tiap render
 	const onFilterChange = useLatestCallback(() => {
 		setCurrentPage(1);
 		fetchData(true);
@@ -210,8 +210,9 @@ export default function DevelopmentRequestsPage() {
 
 	const handleLoadMore = () => {
 		if (!isLoadingMore && hasMore) {
-			setCurrentPage((prev) => prev + 1);
-			fetchData(false);
+			const nextPage = currentPage + 1;
+			setCurrentPage(nextPage);
+			fetchData(false, nextPage);
 		}
 	};
 
