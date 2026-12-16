@@ -447,11 +447,13 @@ export default function DaftarIzin() {
 
 	useEffect(() => {
 		fetchIzin();
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- fetch awal hanya sekali saat mount; fetchIzin dibuat ulang tiap render
 	}, []);
 
 	useEffect(() => {
 		// Reset halaman ke 1 ketika filter berubah
 		fetchIzin(filterDate, 1);
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- hanya fetch ulang saat filterDate berubah; fetchIzin dibuat ulang tiap render dan membaca state lain yang tidak boleh memicu fetch
 	}, [filterDate]);
 
 	const handlePageChange = (page) => {

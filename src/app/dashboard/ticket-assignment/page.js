@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
 	UserCheck,
 	FileText,
@@ -79,7 +79,7 @@ const TicketAssignmentPage = () => {
 		enable_date_filter: true,
 	});
 
-	const fetchCompletedTickets = async () => {
+	const fetchCompletedTickets = useCallback(async () => {
 		setReportLoading(true);
 		try {
 			const params = new URLSearchParams({ limit: "1000" });
@@ -107,13 +107,13 @@ const TicketAssignmentPage = () => {
 		} finally {
 			setReportLoading(false);
 		}
-	};
+	}, [reportFilters]);
 
 	useEffect(() => {
 		if (activeTab === "completed" || activeTab === "quality") {
 			fetchCompletedTickets();
 		}
-	}, [reportFilters, activeTab]);
+	}, [activeTab, fetchCompletedTickets]);
 
 	// Check if user is from IT department
 	const [isAuthorized, setIsAuthorized] = useState(null);

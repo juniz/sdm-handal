@@ -164,6 +164,7 @@ const DuplicateRapatModal = ({
 			window.addEventListener("keydown", handleKeyDown);
 			return () => window.removeEventListener("keydown", handleKeyDown);
 		}
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- listener Escape dipasang ulang saat showModal/loading/isDuplicating berubah; handleClose dibuat ulang tiap render
 	}, [showModal, loading, isDuplicating]);
 
 	if (!showModal) return null;

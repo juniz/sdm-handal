@@ -32,6 +32,7 @@ const RapatModal = ({
 			window.addEventListener("keydown", handleKeyDown);
 			return () => window.removeEventListener("keydown", handleKeyDown);
 		}
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- listener Escape dipasang ulang saat showModal/isSubmitting berubah; handleClose dideklarasikan setelah effect
 	}, [showModal, isSubmitting]);
 
 	const handleModalSubmit = async (e) => {

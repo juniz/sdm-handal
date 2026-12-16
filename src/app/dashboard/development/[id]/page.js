@@ -64,6 +64,7 @@ export default function DevelopmentRequestDetail() {
 	useEffect(() => {
 		fetchRequestDetail();
 		fetchUser();
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- hanya fetch saat params.id berubah; fetchRequestDetail dideklarasikan setelah effect dan dibuat ulang tiap render
 	}, [params.id]);
 
 	const fetchUser = async () => {

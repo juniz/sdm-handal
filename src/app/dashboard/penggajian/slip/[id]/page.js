@@ -43,6 +43,7 @@ export default function SlipGajiPage() {
 
 	useEffect(() => {
 		fetchSlipGaji();
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- hanya fetch saat params.id berubah; fetchSlipGaji dideklarasikan setelah effect
 	}, [params.id]);
 
 	const fetchSlipGaji = async () => {
@@ -82,6 +83,7 @@ export default function SlipGajiPage() {
 		if (gajiData && pegawaiData) {
 			generatePreview();
 		}
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- hanya generate saat data slip dan pegawai tersedia; generatePreview dideklarasikan setelah effect
 	}, [gajiData, pegawaiData]);
 
 	const generatePreview = async () => {

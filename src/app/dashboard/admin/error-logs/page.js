@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
 	AlertTriangle,
 	Shield,
@@ -43,7 +43,7 @@ const ErrorLogsPage = () => {
 	});
 
 	// Fetch error logs
-	const fetchErrorLogs = async () => {
+	const fetchErrorLogs = useCallback(async () => {
 		setLoading(true);
 		try {
 			const queryParams = new URLSearchParams();
@@ -66,11 +66,11 @@ const ErrorLogsPage = () => {
 		} finally {
 			setLoading(false);
 		}
-	};
+	}, [filters]);
 
 	useEffect(() => {
 		fetchErrorLogs();
-	}, [filters]);
+	}, [fetchErrorLogs]);
 
 	// Update error status
 	const updateErrorStatus = async (logId, status) => {

@@ -242,6 +242,7 @@ export default function AdminPushNotificationPage() {
 		};
 		window.addEventListener("keydown", handleKeyDown);
 		return () => window.removeEventListener("keydown", handleKeyDown);
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- listener keyboard dipasang ulang saat state yang dipakai handler berubah (sudah di dependency); handleOpenConfirm dibuat ulang tiap render
 	}, [
 		title,
 		message,

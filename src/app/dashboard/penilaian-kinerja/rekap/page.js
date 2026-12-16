@@ -193,6 +193,7 @@ export default function AdminRekapBulananPage() {
 
 	useEffect(() => {
 		loadRekap();
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- hanya dipicu bulan/tahun/departemen/halaman/limit/pencarian/status; loadRekap dibuat ulang tiap render
 	}, [currentMonth, currentYear, selectedDept, page, limit, debouncedSearchName, selectedStatusFilter]);
 
 	const handleLockAction = (id, actionType) => {

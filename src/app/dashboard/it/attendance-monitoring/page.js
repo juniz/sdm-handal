@@ -102,6 +102,7 @@ export default function AttendanceMonitoringPage() {
 	useEffect(() => {
 		setCurrentPage(1); // Reset to first page when filters change
 		fetchAttendanceData(true);
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- hanya dipicu filter ini; fetchAttendanceData berubah saat currentPage berubah (load more) dan akan mereset halaman ke 1
 	}, [selectedDate, selectedDepartment, selectedStatus, debouncedSearchTerm]);
 
 	const handleLoadMore = () => {

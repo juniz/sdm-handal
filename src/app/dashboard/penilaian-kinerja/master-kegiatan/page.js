@@ -69,6 +69,7 @@ export default function MasterKegiatanKerjaPage() {
 		if (userProfile) {
 			loadMasterList(page, limit, debouncedSearchQuery, selectedDeptFilter);
 		}
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- dipicu page/limit/pencarian/filter/profil yang diteruskan sebagai argumen; loadMasterList dideklarasikan setelah effect
 	}, [page, limit, debouncedSearchQuery, selectedDeptFilter, userProfile]);
 
 	// Reset page to 1 on query/filter changes

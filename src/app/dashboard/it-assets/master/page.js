@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -108,7 +108,7 @@ export default function MasterITAssets() {
         { name: "Lainnya", icon: <ChevronRight size={14} /> },
     ];
 
-    const fetchAssets = async () => {
+    const fetchAssets = useCallback(async () => {
         setLoading(true);
         try {
             const res = await fetch(`/api/it-assets?search=${search}`);
@@ -122,14 +122,14 @@ export default function MasterITAssets() {
         } finally {
             setLoading(false);
         }
-    };
+    }, [search]);
 
     useEffect(() => {
         const delaySearch = setTimeout(() => {
             fetchAssets();
         }, 500);
         return () => clearTimeout(delaySearch);
-    }, [search]);
+    }, [fetchAssets]);
 
     const filteredAssets = useMemo(() => {
         if (selectedCategory === "Semua") return assets;

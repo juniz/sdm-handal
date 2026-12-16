@@ -495,10 +495,12 @@ export default function CutiList() {
 
 	useEffect(() => {
 		fetchCuti();
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- fetch awal hanya sekali saat mount; fetchCuti dibuat ulang tiap render
 	}, []);
 
 	useEffect(() => {
 		fetchCuti(filterDate, 1);
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- hanya fetch ulang saat filterDate berubah; fetchCuti dibuat ulang tiap render dan membaca state lain yang tidak boleh memicu fetch
 	}, [filterDate]);
 
 	const handlePageChange = (page) => {
