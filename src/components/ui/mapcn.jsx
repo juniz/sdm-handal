@@ -155,6 +155,7 @@ export const Map = forwardRef(function Map(
 			setIsStyleLoaded(false);
 			setMapInstance(null);
 		};
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- instance peta dibuat sekali saat mount; props/viewport/theme ditangani effect lain dan tidak boleh membuat ulang peta
 	}, []);
 
 	useEffect(() => {
@@ -314,6 +315,7 @@ export function MapMarker({
 			m.remove();
 			setMarker(null);
 		};
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- marker dibuat sekali per instance peta; element/markerOptions tidak boleh membuat ulang marker
 	}, [map, longitude, latitude, draggable]);
 
 	return (

@@ -113,13 +113,14 @@ const OptimizedPhotoDisplay = ({
 			}
 		);
 
-		if (imgRef.current) {
-			observer.observe(imgRef.current);
+		const imgNode = imgRef.current;
+		if (imgNode) {
+			observer.observe(imgNode);
 		}
 
 		return () => {
-			if (imgRef.current) {
-				observer.unobserve(imgRef.current);
+			if (imgNode) {
+				observer.unobserve(imgNode);
 			}
 		};
 	}, [lazy, isVisible, isMounted]);

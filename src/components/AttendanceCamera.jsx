@@ -150,6 +150,7 @@ export const AttendanceCamera = forwardRef(function AttendanceCamera(
 		} else {
 			setIsLoading(false);
 		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- uji akses kamera hanya sekali per isMobile; getVideoConstraints/logError tidak stabil dan memasukkannya akan meminta izin kamera berulang
 	}, [isMobile]);
 
 	// Convert dataURL to blob for optimization

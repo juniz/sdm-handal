@@ -81,6 +81,7 @@ export default function RequestModal({
 
 		window.addEventListener("keydown", handleKeyDown);
 		return () => window.removeEventListener("keydown", handleKeyDown);
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- handleAttemptClose dideklarasikan setelah effect ini; nilai yang dipakainya (formData, showConfirmClose) sudah ada di dependency
 	}, [isOpen, showConfirmClose, formData]);
 
 	const isFormDirty = () => {

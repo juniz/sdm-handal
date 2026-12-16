@@ -104,6 +104,7 @@ export default function AssignmentPanel({
 		if (request && isUserFromIT && (canAssign || isAssigned)) {
 			fetchAssignmentData();
 		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- hanya fetch saat request_id/isUserFromIT berubah; request/canAssign/isAssigned/fetchAssignmentData berubah tiap render dan akan memicu fetch ulang
 	}, [request?.request_id, isUserFromIT]);
 
 	const handleAssignClick = () => {

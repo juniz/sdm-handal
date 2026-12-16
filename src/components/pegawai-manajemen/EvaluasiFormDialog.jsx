@@ -98,6 +98,7 @@ export default function EvaluasiFormDialog({
 			setMonth((new Date().getMonth() + 1).toString());
 			setLoading(false);
 		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- hanya saat dialog dibuka; fetchPegawaiList dibuat ulang tiap render
 	}, [open]);
 
 	// History state
@@ -175,6 +176,7 @@ export default function EvaluasiFormDialog({
 				fetchHistory(true);
 			}
 		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- dipicu hanya oleh open/pegawai id/formData.id; fetchHistory dibuat ulang tiap render dan akan memicu fetch ulang
 	}, [open, pegawai?.id, formData.id]); // Trigger on open, pegawai change, or selected pegawai change
 
 	// Trigger fetch when historyPage changes (for pagination/infinite scroll)
@@ -182,6 +184,7 @@ export default function EvaluasiFormDialog({
 		if (open && historyPage > 1) {
 			fetchHistory(false);
 		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- hanya fetch halaman berikutnya saat historyPage berubah; fetchHistory/open tidak boleh memicu ulang
 	}, [historyPage]);
 
 	// Intersection Observer for lazy loading
@@ -195,13 +198,14 @@ export default function EvaluasiFormDialog({
 			{ threshold: 1.0 },
 		);
 
-		if (observerTarget.current) {
-			observer.observe(observerTarget.current);
+		const target = observerTarget.current;
+		if (target) {
+			observer.observe(target);
 		}
 
 		return () => {
-			if (observerTarget.current) {
-				observer.unobserve(observerTarget.current);
+			if (target) {
+				observer.unobserve(target);
 			}
 		};
 	}, [hasMoreHistory, historyLoading]);
