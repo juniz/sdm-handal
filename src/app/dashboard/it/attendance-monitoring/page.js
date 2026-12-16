@@ -55,7 +55,7 @@ export default function AttendanceMonitoringPage() {
 		return () => clearTimeout(timer);
 	}, [searchTerm]);
 
-	const fetchAttendanceData = async (reset = false) => {
+	const fetchAttendanceData = async (reset = false, page = 1) => {
 		if (reset) {
 			setIsLoading(true);
 			setCurrentPage(1);
@@ -64,7 +64,7 @@ export default function AttendanceMonitoringPage() {
 		}
 
 		try {
-			const offset = reset ? 0 : (currentPage - 1) * 50;
+			const offset = reset ? 0 : (page - 1) * 50;
 			const params = new URLSearchParams({
 				date: selectedDate,
 				department: selectedDepartment,
@@ -100,7 +100,7 @@ export default function AttendanceMonitoringPage() {
 		}
 	};
 
-	// Hanya dipicu filter ini; fetchAttendanceData membaca currentPage terbaru (load more)
+	// Hanya dipicu filter ini; fetchAttendanceData dibuat ulang tiap render
 	const onFilterChange = useLatestCallback(() => {
 		setCurrentPage(1); // Reset to first page when filters change
 		fetchAttendanceData(true);
@@ -112,8 +112,9 @@ export default function AttendanceMonitoringPage() {
 
 	const handleLoadMore = () => {
 		if (!isLoadingMore && hasMore) {
-			setCurrentPage((prev) => prev + 1);
-			fetchAttendanceData(false);
+			const nextPage = currentPage + 1;
+			setCurrentPage(nextPage);
+			fetchAttendanceData(false, nextPage);
 		}
 	};
 
